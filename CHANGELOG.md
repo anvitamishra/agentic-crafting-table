@@ -252,6 +252,9 @@ their pull request and author.
 ### Platform
 - **Linux**: A maximized window at 125% text scaling no longer shows a stray row of pixels under the menu bar. (#15, @timohuovinen)
 
+### Map
+- **Codex usage**: an optional movable map widget shows remaining 5-hour and weekly allowance and reset times from the local Codex sign-in, with a manual refresh. It is off by default and makes no model calls. (#pending, @anvitamishra)
+
 ## 0.17.0 — 2026-11-04
 
 ### Auto deploy

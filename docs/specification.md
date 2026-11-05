@@ -261,6 +261,13 @@ or a click outside closes the menu without running anything, and Enter or Escape
 stays with the IME; with nothing matching it says so
 and Enter does nothing. ⌘F stays find only (MAP-33).
 
+**MAP-36 — Codex usage widget.** The movable widget is shown on the main map only
+when enabled in Settings → Map; it is off by default. It reads 5-hour and weekly
+remaining allowance percentages and reset times from the local Codex
+sign-in, with a manual refresh. The request reads usage only and never starts an AI
+model call. The access token stays in the desktop main process. Hide it on the Undermap
+and while an item is expanded.
+
 **MAP-19 — Independent expanded-view movement.** Drag anywhere on the expanded item's menu bar (including status, directory, provider/model text and empty space; excluding buttons and other interactive controls)
 to move its open view in screen space, without moving or resizing the map bubble,
 rewriting graph/camera state, rearranging neighbors or changing its connections.
@@ -4554,6 +4561,11 @@ has the choice **Bottom-right corner**: **Project overview** (default) or
 **Minimap**, stored as `mapCorner` `projects` or `atlas`. Project overview is the project
 column; Minimap is the Atlas and its map overview. Saving switches the corner at once; M
 unfolds whichever is shown.
+
+**SETTINGS-CODEX-USAGE — Codex usage widget (MAP-36).** Settings → Map, section
+**Codex usage**, has the switch **Codex usage widget** (off by default; additive
+boolean `codexUsageWidget`, older settings read off). When enabled, the movable map
+widget reads local Codex sign-in usage without starting a model call.
 
 **SETTINGS-ITEM-DELETE — Delete in item menus.** Settings → Map, section **Removing
 items**, has the switch **Delete in item menus** (off by default; additive boolean
