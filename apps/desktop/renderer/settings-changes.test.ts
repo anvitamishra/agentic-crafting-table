@@ -32,6 +32,7 @@ test('the double-click web setting belongs to the Map page', () => {
   assert.deepEqual(draftChanges(saved, { ...saved, sessionCracks: true }), ['Map']);
   assert.deepEqual(draftChanges(saved, { ...saved, pullRequestCardLabels: true }), ['github.pull-request']);
   assert.deepEqual(draftChanges(saved, { ...saved, mapCorner: 'atlas' }), ['Map']);
+  assert.deepEqual(draftChanges(saved, { ...saved, codexUsageWidget: true }), ['Map']);
 });
 
 test('package settings belong to the item page that shows them, compared with their defaults filled in', () => {

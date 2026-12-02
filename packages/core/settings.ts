@@ -195,6 +195,8 @@ export const settingsSchema = z.object({
   /** Agents may run, through MCP, the operations and item actions declared `actsForPerson`: merging, approving a
    * deployment, starting an auto deploy and the like. Off refuses them and names this setting. */
   agentsActForPerson: z.boolean().default(true),
+  /** Show the local Codex usage widget on the main map. */
+  codexUsageWidget: z.boolean().default(false),
   /** A moved item pushes the items in its way aside, or stops at them (MAP-13). */
   mapCollisions: z.enum(MAP_COLLISIONS).default('shove'),
   /** Item menus end in Delete…, which removes the item for good after a confirmation. */

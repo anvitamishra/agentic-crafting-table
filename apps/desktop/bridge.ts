@@ -51,6 +51,8 @@ export interface DesktopBridge {
   /** Saves an image pasted into an agent's terminal and returns its local path. */
   savePastedImage(bytes: Uint8Array): Promise<string>;
   agentInstallation(): Promise<import('./agent-installation.ts').AgentInstallation[]>;
+  /** Reads the local Codex sign-in's 5-hour and weekly usage; never starts a model turn. */
+  codexUsageRead(): Promise<import('./codex-usage.ts').CodexUsage>;
   chooseDirectory(): Promise<string | undefined>;
   /** The native file picker; undefined when it is dismissed. */
   chooseFile(): Promise<string | undefined>;
