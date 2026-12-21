@@ -10,19 +10,19 @@ export interface BoxCaller { boxId: string; nodeId: string }
 
 /** The table's MCP tools, as a box agent's bridge registers them. */
 export const BOX_CALLER_TOOLS = {
-  allowed: ['workspace_read', 'workspace_apply', 'workspace_run', 'goal_set', 'goal_status', 'goal_stop', 'secrets_list', 'secrets_request', 'box_status', 'box_resize', 'box_disk_grow', 'box_idle_set'],
+  allowed: ['workspace_read', 'workspace_apply', 'workspace_run', 'goal_set', 'goal_status', 'goal_stop', 'secrets_list', 'secrets_request', 'needs_me_raise', 'needs_me_withdraw', 'background_wait', 'box_status', 'box_resize', 'box_disk_grow', 'box_idle_set'],
   denied: ['workspace_diagnostics', 'workspace_recordings', 'workspace_delete_recording', 'workspace_settings', 'workspace_connections', 'workspace_sync_connections', 'workspace_plugins',
     'workspace_creation_options', 'workspace_sessions', 'workspace_skills', 'workspace_run_skill', 'workspace_runtime_sessions', 'workspace_manage_session', 'workspace_stop_session',
-    'workspace_create_item', 'workspace_subagents', 'workspace_move_subagent_to_map', 'workspace_report_review_fixes', 'workspace_report_validation', 'box_setup_status', 'box_setup_retry', 'box_setup_use_subnets'],
+    'workspace_create_item', 'workspace_subagents', 'workspace_move_subagent_to_map', 'workspace_report_review_fixes', 'workspace_report_validation', 'workspace_report_investigation', 'box_setup_status', 'box_setup_retry', 'box_setup_use_subnets'],
 } as const;
 
 /** Runtime operations: an allowed one lists the `arguments.operation` values it takes, or `any`. */
 export const BOX_CALLER_ACTIONS = {
   allowed: {
     'agent.goal': ['set', 'status', 'stop'], 'agent.secrets': ['list', 'request'], 'box.boxes': ['own-status', 'own-resize', 'own-grow', 'own-idle'],
-    'agent.context': 'any', 'agent.context.ack': 'any',
+    'agent.context': 'any', 'agent.context.ack': 'any', 'agent.wait': 'any',
   } as Readonly<Record<string, readonly string[] | 'any'>>,
-  denied: ['agent.start', 'agent.resume', 'agent.reply', 'agent.context.inject', 'agent.title', 'agent.messages', 'agent.hurry', 'agent.subagents', 'agent.subagents.own', 'secrets', 'terminal.start', 'terminal.startup', 'terminal.input', 'session.read', 'skill.run',
+  denied: ['checkly-oncall.show', 'checkly-oncall.investigation', 'agent.start', 'agent.resume', 'agent.reply', 'agent.context.inject', 'agent.title', 'agent.messages', 'agent.hurry', 'agent.subagents', 'agent.subagents.own', 'secrets', 'terminal.start', 'terminal.startup', 'terminal.input', 'session.read', 'skill.run',
     'pr.comments', 'pr.review.options', 'pr.review.status', 'review.result', 'review.retry', 'review.findings', 'pr.review.codex', 'pr.review.claude', 'pr.review.workflow', 'review.loop',
     'pr.architecture', 'resource.read', 'resource.actions', 'resource.action', 'resource.content', 'resource.context', 'resource.viewed', 'resource.opened', 'plot', 'map.undo', 'map.tidy',
     'video.notes', 'rollout.validation', 'github.rollout.autoDeploy', 'linear.ticket.pulls', 'notion.page.comments', 'github.issue.pulls'],
@@ -31,7 +31,7 @@ export const BOX_CALLER_ACTIONS = {
 /** The service methods a box caller's bridge reaches at all; every other method is refused. */
 export const BOX_CALLER_METHODS = ['hello', 'plugins.loaded', 'read', 'apply', 'runtime.run'] as const;
 /** The fields of its own item a box agent may report, as agents report their status. */
-const STATUS_FIELDS = new Set(['type', 'id', 'summary', 'activity', 'attention', 'attentionNote', 'lastLine']);
+const STATUS_FIELDS = new Set(['type', 'id', 'summary', 'activity', 'attention', 'attentionNote', 'attentionOutcome', 'lastLine']);
 /** The fields of an item a box agent adds from a URL, and of each of its links. */
 /** The item types a box agent may add from a URL, each reviewed for what its reading of a URL does with the person's
  * accounts; a type outside this set is refused whatever its definition says. A Slack message is not one: its title is

@@ -3,7 +3,107 @@
 Releases are Git tags (`vX.Y.Z`); `npm run update` moves a checkout to the newest one. Entries contributed by others name
 their pull request and author.
 
-## Unreleased
+## 0.33.0 — 2026-12-16
+
+### Updates
+- **Backup before an update**: Update and restart in Settings → General → About now saves and verifies a backup of the table and its session recordings before it updates, and keeps the newest three. **Backup folder before an update** under it shows where they go (beside the app data folder by default) and lets you choose another folder. If the backup fails, nothing is updated and About says why. (#54, @pmallol)
+- **Opening the app during an update no longer breaks the update**: the app says it is updating and closes again, and opens by itself when the update is done. A failed second attempt now says why. (#56, @timohuovinen)
+
+### Agents
+- **OpenCode 2**: sessions start through its interactive `mini` command, with the selected model, opening prompt and table tools. (#57, @timohuovinen)
+- **Agents add an item by its URL**: `item.add` with `data: {url}` now works for every type that is created from a URL, such as a pull request, an issue or a web link, as the agents' guide says, and the title may be left out. Data that does not fit is refused with the wrong fields by name and the expected shape.
+
+### Map
+- **W, A, S and D move the map**: hold a key for a smooth glide, two for a diagonal, Shift for speed. The keys are matched by position, so they sit in the same place on other keyboard layouts, and they leave text fields, terminals, open items and ⌘ shortcuts alone. Controls (`?`) lists them.
+- **W, A, S and D move the map in even steps**: the map now moves once per display frame and by whole device pixels, no longer also on every key repeat.
+- **Q and E zoom the map**: hold Q to zoom in and E to zoom out, smoothly around the middle of the view; Shift zooms faster. They work beside W, A, S and D, so you can move and zoom at once, and follow the same rules: matched by position, left alone in text fields, terminals and open items, and ⌘Q and ⌘E keep their meaning. Controls (`?`) lists them.
+- **Group names count only what you see**: an agent kept off the map, such as a rollout's validation agent, no longer belongs to a group on the map, and counts neither in the group's name nor on a project's dashboard nor in the Undermap. A group with such an agent may change its name or colour once.
+
+### Checkly On-call
+- **Your shift, alerts and incidents on the map**: connect your account with a user API key in Settings → Connections (“How to connect” links the page where you create the key and shows the command that stores it in the system keychain), then add its item from the add menu. It shows until when you are on call and lists the open alerts and incidents, who is on call now and your next shifts. Open incidents, and alerts that are open while you are on call, get their own cards beside it; one you delete does not come back, and a resolved one stays, done, until you remove it. A firing alert that pages you is in Needs me. Each item opens its own page on the web from its right-click menu and its open view: the account's alerts, that alert or that incident. Settings → Items → Checkly On-call chooses what gets a card. The app reads once a minute while it is open; it does not replace the phone that pages you.
+- **Acknowledge, snooze, escalate and resolve** an alert from its open view. Only you can: agents are refused. Escalating and resolving ask first.
+- **An agent investigates each alert that pages you** (on by default, **Investigate alerts that page me** turns it off): a hidden Claude or Codex agent looks for the cause, judges from 30 days of history whether the alert is flaky or its settings no longer fit, and may open a draft pull request in a GitHub repository of its working directory (**May open draft pull requests**). Its findings are at the top of the alert, with the evidence, the fix and the settings it would change. At most two run at a time per account, and each ends after 45 minutes of work. If one waits for your input, the alert says so in Needs me. It follows the `alert-investigation` skill that comes with the app, or the skill of that name in your working directory, and is pointed to the other skills there.
+- **Many alerts at once are one entry and one investigation**: alerts of the same open incident, or five or more that start asking within five minutes, share one entry in Needs me, on the Checkly On-call item, such as “13 alerts firing · P1”. It rings when they come together, when an alert of a higher priority joins, and when one fires again after none was asking. One agent investigates them together, looks for the cause that explains most of them and names those it does not explain; an alert that joins after it started is listed as not looked at. An investigation that already ran when the others came in runs on.
+- **Clearer cards and open views**: a live card has its icon and its state in colour. The open views show your shift and the open counts on top, lists whose whole row opens the alert or incident, people with their initials, a marked timeline, and two columns when there is room.
+- Not yet tried with a live account: everything above was tested against sample answers only.
+
+### Menus
+- **Pull request menus open at once, without asking GitHub**: Merge, Change state and Show/Ship are built from the pull request's last read, which now carries what they need, and the choice is sent to GitHub as it is; GitHub decides. The menus no longer read GitHub again in the background, and a background read makes no more requests than before. Only a pull request read by an older version reads its options once.
+- **Approve and Cancel rollout open at once**: both are built from the rollout's last read, and the approval or cancellation is sent for the run you saw without reading the rollout first; GitHub refuses a gate that no longer waits or a run that already finished. If the run was re-run on GitHub since the last read, the choice goes to its newest attempt. The rollout shows “Approved · confirming” or “Cancelled · confirming” at once and goes back, with GitHub's reason, when GitHub refuses.
+- **Change state of a GitHub issue opens at once**: it is built from the issue's last read, and the state you pick is sent without reading the issue first and shows at once as confirming. A state set on GitHub since the last read is replaced.
+- **Change status of a Linear ticket opens at once**: the ticket's read now brings its team's statuses in the same request, so the menu needs no read, and the status you pick is sent without reading the ticket first and shows at once as confirming. A status set in Linear since the last read is replaced.
+- **Checkly On-call alert menus open at once**: Acknowledge, Snooze, Escalate and Resolve are built from the alert's last read, which keeps the escalation counters when it brings them; only a read without them asks once, when Escalate is offered. The choice is the first request.
+- **The way out of a provider menu says what stays**: Merge reads **Don’t merge**, Approve **Don’t approve**, Cancel rollout **Keep running**, closing a pull request and resolving an alert **Keep open**, escalating an alert **Don’t page**. Provider menus no longer end with a bare “Cancel”, which read like an action; Escape still closes them.
+- **Declare an incident from the Checkly On-call item**: right-click it, or use its open view's header, pick Critical, Major, Medium or Minor, and name it; **Declare incident** stays unavailable until it has a name. It is sent once and never again: if it is not confirmed, the app asks you to look at the incidents before declaring it again. Only you can: agents are refused. The key needs the response-incidents:create permission, which How to connect now names. Not yet tried with a live account.
+
+### Open views
+- **Titles stay beside their icon**: the title of an open item that is in Needs me, such as a rollout waiting for approval, no longer slides to the middle of the header, and header actions that fit stay visible instead of going into the menu.
+
+### Rollouts
+- **Auto deploy no longer halts on an approval GitHub accepted**: when reading the rollout right after an approval failed, auto deploy stopped with “The approval could not be confirmed”. An approval, cancellation, merge, branch update, state change, retitle, reply or issue state change that GitHub confirmed is now done even if that read fails, and the item reads again on its next poll. Before halting on an approval whose outcome really is unknown, auto deploy reads the rollout once more and carries on when the gate no longer waits and the run has not failed or been cancelled.
+- **A Codex validation of a larger rollout starts**: its request was longer than the opening prompt the app allowed Codex. The opening prompt is now held to what the platform takes (200,000 characters on macOS, 131,071 bytes on Linux and on a box, a 32,767-character command line on Windows), and a longer one ends the validation with a reason that names the limit. On Windows a larger validation still does not fit.
+- **A hidden validation agent that waits for you says so**: while a validation agent the table started waits for your input, such as a permission or a Codex approval, its rollout shows in Needs me with “Validation agent waiting for your input”. Your own Codex approval and sandbox settings apply to a validation agent on Codex.
+- **Auto validate keeps to the rollout's own agent**: while the chosen validation agent cannot start, the rollout's idle hidden validation agent is asked first, whatever it runs on, before an agent you connected.
+
+### Fixes
+- **A timer that stood still**: in one of the app's small extras the timer did not move after Start. It runs again.
+
+## 0.32.0 — 2026-12-10
+
+### Rollouts
+- **Validations read the pull requests first**: a validation now gets the description of each pull request behind the rollout and of those it ships, as far as the table already has them (up to 3,000 characters each and 12,000 in all, template comments left out), and is told to read them first, check what they say the change does in the regions, clusters and components they name, and follow an “Agent validation instructions” section as added checks, which cannot change what counts as a pass. A description that is clipped or missing sends it to the pull request itself. Quick checks too.
+- **Auto validate covers every rollout an auto deploy does not follow**: when auto deploy was started from one rollout of a merged pull request, the pull request's other rollouts were validated by nobody and their approvals were not held. Auto validate now steps back only for the rollouts the armed auto deploy follows.
+- **Validations on Codex**: Settings → Items → Rollout → **Validation agent** chooses whether the validation agents the table starts itself run on Claude (the default) or Codex: Validate, Approve and validate, Auto validate, Auto deploy and Start a new agent. Quick checks run Codex on low effort and Slow and critical ones on high. After a switch, the next validation starts a new hidden agent on the chosen provider instead of asking the rollout's earlier one; an agent already on the map is asked as before. Known limit: on Codex a validation of a larger rollout (about eight or more shipped pull requests with descriptions) cannot start yet, because its request is longer than the opening prompt the app allows Codex; it ends inconclusive. Use Claude for those until this is fixed.
+
+### Fixes
+- **A large board no longer freezes when an item is merged or converted**: rechecking every connection after a provider item resolved to one already on the board, or after a link became a typed item, compared each connection with every other. On a board of about 2,000 items and 2,400 connections that held the workspace service for 30 to 40 seconds at a time, so the map stuttered and calls ended in “timed out; reconcile before retrying”. The check now reads the board once (about 20 ms on that board). (#58, @shiini2)
+## 0.31.0 — 2026-12-08
+
+### Needs me
+- **One “Agent finished” while an agent waits**: an agent woken by a teammate or a background result while its test suite still runs no longer pings again at each turn end. An agent can say what it waits for and for how long (up to an hour); its item then stays working with that sentence, and you hear from it 3 minutes after the work ended, or with “Still waiting” once its time plus 3 minutes is up.
+- **Agents can ask for you**: an agent puts its own item in Needs me with one short sentence that shows in the list, on the card and in the notification. Amber (My turn) when a large piece of work is done and worth a look, red (Asking me) when something it watches, such as a rollout, went wrong. An agent kept off the map, such as a rollout's validation agent, raises it on the rollout it checks, beside the rollout's own mark. A new request replaces the last one, also on another item, and agents are told to use it sparingly; the app holds them to it, at most one a minute, except red straight after amber. A seen request does not stay waiting, and ends when its agent is archived or deleted. A request never goes into a muted project.
+- **Sound for urgent requests**: Settings → Notifications → **Let agents ask for a sound** (off by default) lets an agent's red request play the notification sound, even when Play a sound is off.
+- **Card frames in the outcome colour**: every map card in Needs me now wears a frame in the colour of its corner mark: green when it went well (Agent finished, PR approved, Rollout finished), red when it went badly (Checks failing, Validation failed, an error), the tier's amber otherwise (dim amber for Finished). Finished cards get a frame, where they had none. A green frame is 2 px, as wide as the amber one of Asking me; My turn and plain Finished stay 1 px, on hover, focus and as a far-zoom icon's ring. Earlier and seen items stay without one, and so does an item that draws itself instead of a card.
+- **Earlier rows open on hover**: rest the pointer on an Earlier row, or move keyboard focus to it, and it opens in place with the full reason, what the item is doing now, its project and when it was raised and seen. It folds when you move on, and no row moves under the pointer.
+
+### Agents
+- **Named Remote Control sessions**: a Claude agent started with Remote Control shows up in the Claude apps under its title on the map, such as “Validate · Checkout rollout”, instead of a name made from the computer's; an architecture overview reads “Explaining architecture of owner/repo#42” and a skill run “Running skill review”.
+
+### Map
+- **A finished rollout drops Auto deploy**: once a rollout under auto deploy has deployed and passed its validations, its card reads Passed with its duration again, while the pull request and its other rollouts still show Auto deploy.
+- **Card cues stay readable**: a status cue on a map card no longer shrinks to a stub like “Q…”. It shows its whole label, its count, its first whole words with “…”, or its glyph alone, first cue first, with the full label in its tooltip. A rollout that auto deploy follows keeps its verdict on its own line again.
+- **Something for December**: one of the surprises now notices the pointer, and does something when it keeps still.
+
+### Rollouts
+- **Validations of an archived rollout end**: a validation still waiting when its rollout was archived, sent to the Undermap or deleted now ends as No report by the usual rules, so its hidden validation agent is archived instead of staying open.
+- **Archived validation agents are cleared away**: a validation agent the app started hidden is deleted 14 days after it was archived. Its validations, verdicts and reports stay on the rollout. An agent you put on the map and left there is never deleted this way.
+
+## 0.30.0 — 2026-12-07
+
+### Agents
+- **Close from the terminal**: **Shift+Escape** closes an open agent or terminal view while you type in its terminal, and the session keeps running. Escape alone still goes to the agent. (#53, @pmallol)
+
+### Settings
+- **Search settings**: a field at the top of the Settings sidebar finds a page, section, provider or single setting by its name or description, and opens it, also under Advanced settings. ⌘F (Ctrl+F off macOS) goes to the field. (#50, @pmallol)
+
+### Reviews
+- **Pull requests with images**: a review or an architecture overview of a pull request that changes many images, such as screenshot baselines, no longer fails with “PR comparison exceeds the review size limit”. Only text changes count toward the limit now. (#52, @pmallol)
+
+## 0.29.0 — 2026-12-04
+
+### Install and updates
+- **Homebrew on macOS**: `brew install --cask pelzerim/act/agentic-crafting-table` installs the app in Applications, with no `xattr` step; `brew upgrade --cask agentic-crafting-table` updates it. Building from a checkout stays the way on Linux and Windows and for working on the app; `npm run install:local -- --applications` puts such a build where the cask installed the app.
+- **Update notice**: an app installed with Homebrew now says in Settings → General to quit it and run `brew upgrade --cask agentic-crafting-table` instead of `npm run update`. A downloaded app with no newer release known names the releases page.
+
+### Needs me
+- **Outcome colours**: wherever Needs me shows a reason in words beside its mark, the mark and the words now say how things went: green when it went well (Rollout finished, PR approved, Agent finished), red when it went badly (Rollout failed, Validation failed, Checks failing, an error), amber as before for everything else. This covers the Needs me rows, the corner mark and reason words on map cards, the project column's rows and their tooltip, a dashboard's Needs me rows and hover preview, the open item's frame bar and the reason in an Atlas item's tooltip. Each reason has its own colour; the mark takes the worst one of the item's tier. A row's edge follows its mark (a Needs me row on hover, a dashboard's Needs me row at rest and on hover). A mark that stands for several items takes the worst outcome among the items of its tier: the rail's Needs me slot (shape, fill, edge and number), the sheet's group marks and title counts, and the counts and marks in the project column, dashboards, the Atlas and on project plates. A neutral Asking me item keeps the Asking me mark amber even when My turn holds a failure. Card frames, Earlier, muted and seen rows, the rail at zero and the Dock badge stay as they were, and the tier's shape and words are unchanged. The rail's title and the counts' names say a green or red tier in words too (“2 asking (some went wrong)”, “1 finished (went well)”), and a pinned green or red slot stays unfilled on hover like an amber one.
+- **Keep automatic reviews out of Needs me**: a new switch in Settings → Items → GitHub pull request → Automatic reviews (off by default). When on, reviews started by Review new pull requests, and reports a review workflow posts on its own, add their finished and to-review entries to Earlier instead of Needs me, its count, banners or notices. A failed automatic review still asks. Reviews you start yourself are unchanged.
+
+### Agents and the map
+- **Fewer refused writes**: an agent's change to the map (archiving, surfacing, editing an item, moving a to-do, …) is no longer refused because something else changed after its last read. It is applied to the current map when nothing it acts on changed since, apart from status such as summaries, activity and Needs me; changes that do not touch each other stack. When the same item, link or to-do did change, the refusal now names it and what changed it. An archive or delete read before a session started working or asking is refused, so it never stops that session. The same holds for the app's own actions.
+### Rollouts
+- **Tell every validation**: the Auto deploy settings window has a field under Speed for what every validation of the pull request's rollouts should know, up to 2,000 characters. Validations asked afterwards get it in their prompt as information from you, named by the pull request's number; it never changes what counts as a pass, the report format or what the agent may do. When other pull requests of the same rollouts tell their validations something too, the window names them. Only you can set it. A validation that was told something shows “with instructions”, with the full text in its tooltip.
+- **Rollout view**: the project and plot row above the title is no longer cut off at the top of the frame, and has the same blue band as the title. (#51, @pmallol)
 
 ## 0.28.0 — 2026-12-02
 

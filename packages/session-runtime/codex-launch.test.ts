@@ -59,7 +59,7 @@ test('Codex native resume keeps conversation and workspace while recovery prompt
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test('a new Codex session runs at high effort, and a launch the supervisor would refuse leaves no plan', async () => {
+test('a new Codex session runs at high effort, and a refused launch leaves no plan', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'craft-codex-effort-'));
   try {
     const control = new WorkspaceControl(new MemoryStore());
@@ -73,9 +73,73 @@ test('a new Codex session runs at high effort, and a launch the supervisor would
     // The table shows no window title, and the title's spinner was most of what Codex wrote while working.
     assert.ok(plan.launch.args.includes('tui.terminal_title=[]'));
     assert.ok(!plan.launch.native?.serverArguments.includes('tui.terminal_title=[]'));
-    const refused = request('x'.repeat(32_000));
+    const refused = request('x'.repeat(32_001));
     assert.throws(() => prepareCodex({ ...input, request: refused }));
     assert.equal(readAgentPlan(directory, refused.requestId), undefined);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('a hosted Codex launch opens on the service\'s prompt, keeps its launch data on the item, runs at its effort and is frozen with it', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'craft-codex-hosted-'));
+  try {
+    const control = new WorkspaceControl(new MemoryStore());
+    await control.apply({ type: 'project.create', id: 'p', title: 'Billing', workingDirectory: directory, position: { x: 0, y: 0 } }, 0);
+    const request = () => ({ requestId: randomUUID(), nodeId: randomUUID(), resourceId: randomUUID(), pluginId: 'agent.session', title: 'Validate · App / Deploy', projectId: 'p', hidden: { label: 'validation agent', for: 'rollout' }, data: { provider: 'codex', model: 'fixture-model', cwd: directory } });
+    const input = { state: await control.read(), directory, runtime: { directory, electronRuntime: false, executable: '/host/node', entrypoint: '/host/session-supervisor.cjs' }, capability: { executable: '/native/codex', version: 'fixture' } };
+    const validation = { rolloutNodeId: 'rollout', validationId: 'V1', requestId: 'request-1' };
+    const quick = request(), hosted = { prompt: 'Check whether this rollout works as intended.', data: { validation }, effort: 'low' as const };
+    const plan = prepareCodex({ ...input, request: quick, hosted });
+    assert.equal(plan.launch.native?.initialPrompt, 'Check whether this rollout works as intended.');
+    assert.equal(plan.launch.native?.config.model_reasoning_effort, 'low');
+    assert.ok(plan.launch.native?.serverArguments.includes('model_reasoning_effort="low"'));
+    const added = plan.commands[0] as { type: string; data: Record<string, unknown>; hidden?: unknown };
+    assert.deepEqual([added.type, added.data.validation, added.data.provider, added.hidden], ['item.add', validation, 'codex', { label: 'validation agent', for: 'rollout' }]);
+    assert.deepEqual(plan.source, { request: quick, hosted });
+    assert.equal(canonical(prepareCodex({ ...input, request: quick, hosted })), canonical(plan));
+    assert.throws(() => prepareCodex({ ...input, request: quick, hosted: { ...hosted, prompt: 'Another prompt.' } }), /reused/);
+    const critical = prepareCodex({ ...input, request: request(), hosted: { ...hosted, effort: 'high' } }), normal = prepareCodex({ ...input, request: request(), hosted: { prompt: 'Check.', data: {} } });
+    assert.deepEqual([critical.launch.native?.config.model_reasoning_effort, normal.launch.native?.config.model_reasoning_effort], ['high', 'high']);
+    for (const option of [{ tools: ['workspace_run'] }, { withoutPermissionPrompts: true as const }, { permissionMode: 'plan' }, { environment: { GITHUB_TOKEN: 'placeholder' } }, { agentType: 'reviewer' }])
+      assert.throws(() => prepareCodex({ ...input, request: request(), hosted: { ...hosted, ...option } as typeof hosted }), /Codex cannot start this agent/, JSON.stringify(option));
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('on macOS a hosted Codex launch carries an opening prompt up to 200,000 characters whole and refuses a longer one in words', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'craft-codex-hosted-size-'));
+  try {
+    const control = new WorkspaceControl(new MemoryStore());
+    await control.apply({ type: 'project.create', id: 'p', title: 'Billing', workingDirectory: directory, position: { x: 0, y: 0 } }, 0);
+    const request = () => ({ requestId: randomUUID(), nodeId: randomUUID(), resourceId: randomUUID(), pluginId: 'agent.session', title: 'Validate · App / Deploy', projectId: 'p', data: { provider: 'codex', model: 'fixture-model', cwd: directory } });
+    const input = { state: await control.read(), directory, runtime: { directory, electronRuntime: false, executable: '/host/node', entrypoint: '/host/session-supervisor.cjs' }, capability: { executable: '/native/codex', version: 'fixture' }, platform: 'darwin' as const };
+    const large = 'Check the rollout. ' + 'x'.repeat(45_000);
+    assert.equal(prepareCodex({ ...input, request: request(), hosted: { prompt: large, data: {} } }).launch.native?.initialPrompt, large);
+    const longest = 'y'.repeat(200_000);
+    assert.equal(prepareCodex({ ...input, request: request(), hosted: { prompt: longest, data: {} } }).launch.native?.initialPrompt, longest);
+    const refused = request();
+    assert.throws(() => prepareCodex({ ...input, request: refused, hosted: { prompt: 'z'.repeat(200_001), data: {} } }),
+      (error: Error) => error.message === 'The opening prompt has 200,001 characters; an agent launch takes at most 200,000.');
+    assert.equal(readAgentPlan(directory, refused.requestId), undefined);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('a Codex opening prompt is held to what the platform takes, counted as the platform counts, and refused before any plan', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'craft-codex-platform-'));
+  try {
+    const control = new WorkspaceControl(new MemoryStore());
+    await control.apply({ type: 'project.create', id: 'p', title: 'Billing', workingDirectory: directory, position: { x: 0, y: 0 } }, 0);
+    const request = () => ({ requestId: randomUUID(), nodeId: randomUUID(), resourceId: randomUUID(), pluginId: 'agent.session', title: 'Validate · App / Deploy', projectId: 'p', data: { provider: 'codex', model: 'fixture-model', cwd: directory } });
+    const input = { state: await control.read(), directory, runtime: { directory, electronRuntime: false, executable: '/host/node', entrypoint: '/host/session-supervisor.cjs' }, capability: { executable: '/native/codex', version: 'fixture' } };
+    const prepare = (target: ReturnType<typeof request>, prompt: string, platform: NodeJS.Platform) => prepareCodex({ ...input, request: target, hosted: { prompt, data: {} }, platform });
+    const accented = 'é'.repeat(70_000);
+    assert.equal(prepare(request(), accented, 'darwin').launch.native?.initialPrompt, accented, '70,000 characters fit on macOS');
+    const linux = request();
+    assert.throws(() => prepare(linux, accented, 'linux'), (error: Error) => error.message === 'The opening prompt has 140,000 bytes; on Linux an agent launch takes at most 131,071 bytes.');
+    assert.equal(readAgentPlan(directory, linux.requestId), undefined);
+    assert.equal(prepare(request(), 'a'.repeat(131_071), 'linux').launch.native?.initialPrompt?.length, 131_071);
+    const windows = request();
+    assert.throws(() => prepare(windows, 'x'.repeat(34_000), 'win32'), (error: Error) => /^The opening prompt makes the command line [\d,]+ characters long; on Windows an agent launch takes at most 32,767\.$/.test(error.message));
+    assert.equal(readAgentPlan(directory, windows.requestId), undefined);
+    assert.equal(prepare(request(), 'Check the rollout.', 'win32').launch.native?.initialPrompt, 'Check the rollout.');
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

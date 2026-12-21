@@ -4,7 +4,11 @@ export interface AppInfo {
   packaged: boolean;
   /** Installed from its own checkout, so Settings can offer Update and restart. */
   updateRestart?: boolean;
+  /** Installed by the Homebrew cask, so Settings names the brew upgrade command. */
+  homebrew?: boolean;
   updateFailure?: import('../../packages/core/updates.ts').UpdateFailure;
+  /** Where Update and restart saves its backup when Settings names no folder. */
+  updateBackups?: string;
 }
 
 export interface DesktopBridge {
@@ -77,7 +81,7 @@ export interface DesktopBridge {
   standupOpen(request: import('../../packages/core/standup.ts').StandupRequest): Promise<import('../../packages/core/standup.ts').StandupStatus>;
   updatesStatus(): Promise<import('../../packages/core/updates.ts').UpdateStatus>;
   updatesCheck(): Promise<import('../../packages/core/updates.ts').UpdateStatus>;
-  /** Quits through the normal close path, then updates from the checkout and reopens the app. */
+  /** Quits through the normal close path, then updates from the checkout and reopens the app; with `backup`, saves and verifies a workspace backup first. */
   updatesRestart(): Promise<void>;
   standupStatus(): Promise<import('../../packages/core/standup.ts').StandupStatus>;
   attentionHistory(offset?: number, limit?: number): Promise<{ entries: import('../../packages/workspace-service/sqlite-store.ts').AttentionHistoryEntry[]; more: boolean }>;

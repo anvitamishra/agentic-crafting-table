@@ -74,6 +74,7 @@ import { Tidy } from './tidy.ts';
 import { ProjectSummaries } from './project-summaries.ts';
 import { Reminders } from './reminders.ts';
 import { AgentMessageQueues } from './agent-messages.ts';
+import { holdingTasks } from './agent-background.ts';
 import { AgentHurry } from './agent-hurry.ts';
 import { SubagentHandoff, movedMarks } from './subagent-handoff.ts';
 import { AgentInterrupts } from './agent-interrupts.ts';
@@ -247,7 +248,7 @@ export async function startWorkspaceService(directory: string, registry?: Resour
   /** One holder per agent item for whatever interrupts or types into it: a coffee, a moved subagent's note, and the queue waits. */
   const agentInterrupts = new AgentInterrupts();
   if (terminals) {
-    const queues = agentMessages = new AgentMessageQueues(store.pluginStorage(AGENT_MESSAGES_STORAGE), control, terminals.runtime, { changed: () => broadcast(), interrupts: agentInterrupts, enabled: () => agentViewFeatures(store.readSettings().value).messageQueue });
+    const queues = agentMessages = new AgentMessageQueues(store.pluginStorage(AGENT_MESSAGES_STORAGE), control, terminals.runtime, { changed: () => broadcast(), interrupts: agentInterrupts, enabled: () => agentViewFeatures(store.readSettings().value).messageQueue, heldOn: sessionId => holdingTasks(store.agentBackground(sessionId)) });
     queues.recover();
     terminals.onSessionsObserved = async (sessions, state) => { if (!closing && lifecycle.allowsBackgroundWork) await queues.observe(sessions, state); };
   }
@@ -267,7 +268,7 @@ export async function startWorkspaceService(directory: string, registry?: Resour
   // An injected provider set is isolated: omitted capabilities must never fall
   // through to a real account or native provider during fixture execution.
   const reviewSources = providers ? providers.reviews ?? {} : nativeReviewSources(connections);
-  const hostedAgents: HostedAgents | undefined = agents && terminals ? { ready: () => agentProvider('claude').probe(), launch: (request, hosted) => agents.launchHosted(request, hosted), place: request => agents.place(request), launchPlaced: request => agents.launchPlaced(request), resume: nodeId => agents.resume(nodeId, randomUUID()), fallbackDirectory: () => terminals.fallbackDirectory() } : undefined;
+  const hostedAgents: HostedAgents | undefined = agents && terminals ? { ready: (provider = 'claude') => agentProvider(provider).probe(), launch: (request, hosted) => agents.launchHosted(request, hosted), place: request => agents.place(request), launchPlaced: request => agents.launchPlaced(request), resume: nodeId => agents.resume(nodeId, randomUUID()), fallbackDirectory: () => terminals.fallbackDirectory() } : undefined;
   const architecture = new ArchitectureRequests(directory, store, control, reviewSources, agents ? (request, hosted) => agents.launchHosted(request, hosted) : undefined, folder => { trustClaudeFolder(folder); });
   const reviews = terminals && Object.keys(reviewSources).length ? new ReviewCoordinator(directory, store, control, terminals, reviewSources, broadcast, providers?.reviewRuntime) : undefined;
   const checkouts = new ComparisonPruner(directory, store, terminals, () => !closing && lifecycle.allowsBackgroundWork);
@@ -277,12 +278,13 @@ export async function startWorkspaceService(directory: string, registry?: Resour
   const loops = new ReviewLoops({ storage: store.pluginStorage('code.review'), store, control, resources, sessions: terminals, changed: broadcast, allowed: () => !closing && lifecycle.allowsBackgroundWork,
     ...(reviews && findings ? { reviews: { start: (prNodeId, provider, input) => reviews.start(prNodeId, provider, input, work => lifecycle.execute(work)), status: (prNodeId, requestId) => reviews.status(prNodeId, requestId), options: () => reviews.options() },
       findings: { run: (nodeId, input) => findings.run(nodeId, input) } } : {}) });
-  const autoReviews = new AutoReviews({ storage: store.pluginStorage('code.review'), store, control, resources, changed: broadcast, allowed: () => !closing && lifecycle.allowsBackgroundWork,
-    ...(reviews ? { reviews: { start: (prNodeId, provider, input) => reviews.start(prNodeId, provider, input, work => lifecycle.execute(work)) } } : {}) });
   const workflows = new WorkflowReviewCoordinator(store, control, providers ? providers.workflows ?? {} : nativeWorkflowSources(connections, repository => workflowReviewContract(control.registry.pluginSettings(store.readSettings().value.plugins)['github.review-run'], repository)), broadcast, () => !closing && lifecycle.allowsBackgroundWork);
+  const autoReviews = new AutoReviews({ storage: store.pluginStorage('code.review'), store, control, resources, changed: broadcast, allowed: () => !closing && lifecycle.allowsBackgroundWork,
+    adoptedReport: resourceId => workflows.adoptedReport(resourceId),
+    ...(reviews ? { reviews: { start: (prNodeId, provider, input) => reviews.start(prNodeId, provider, input, work => lifecycle.execute(work)) } } : {}) });
   const reportAdoption = new WorkflowReportAdoption({ storage: store.pluginStorage('github.review-run'), control, changed: broadcast, allowed: () => !closing && lifecycle.allowsBackgroundWork,
     enabled: () => adoptsWorkflowReports(control.registry.pluginSettings(store.readSettings().value.plugins)['github.review-run']),
-    resources: { cached: nodeId => resources.cached(nodeId), checkedAt: resourceId => store.resourceCacheCheckedAt(resourceId, 'snapshot') },
+    resources: { lastProviderRead: nodeId => resources.lastProviderRead(nodeId), checkedAt: resourceId => store.resourceCacheCheckedAt(resourceId, 'snapshot') },
     reviews: { reports: (nodeId, comments) => workflows.reports(nodeId, comments), adopt: (nodeId, report, signal) => lifecycle.execute(() => workflows.adopt(nodeId, report, signal)) } });
   const lifecycle = new WorkspaceLifecycle(store, control, {
     // Only this computer's sessions are closed with the app; a box session and its goal run on without it.
@@ -344,6 +346,7 @@ export async function startWorkspaceService(directory: string, registry?: Resour
     operation('agent.context.inject', context => lifecycle.execute(() => agents.injectContext(context.nodeId, context.arguments)));
     operation('agent.resume', context => lifecycle.execute(() => agents.resume(context.nodeId, z.object({ requestId: z.string().uuid() }).parse(context.arguments).requestId)));
     operation('skill.run', context => lifecycle.execute(() => agents.runSkill(context.nodeId, context.arguments)));
+    operation('agent.wait', context => agents.backgroundWait(context.nodeId, context.arguments));
   }
   if (goals) operation('agent.goal', context => goals.run(context.nodeId, context.arguments), { windowOnly: { operations: ['confirm'] } });
   let subagentHandoff: SubagentHandoff | undefined;
@@ -550,6 +553,9 @@ export async function startWorkspaceService(directory: string, registry?: Resour
             if (handled && windowOnlyCall(handled.options, request.arguments) && request.caller !== 'window') throw new Error(`${request.action} is only for the window: the person uses it in the app.`);
             if (handled?.options.requiresNode !== false && !node) throw new Error('Node not found');
             if (!handled) throw new Error('This runtime action is not connected');
+            // Only the window opens a menu from the saved read or takes a write's expected result as its answer.
+            const input = request.action === 'resource.action' && request.caller !== 'window' && request.arguments.input && typeof request.arguments.input === 'object' && !Array.isArray(request.arguments.input) ? request.arguments.input : undefined;
+            if (input) { const { cached: _cached, answerAtOnce: _atOnce, ...rest } = input; request.arguments = { ...request.arguments, input: rest }; }
             result = await handled.handler({ nodeId: request.nodeId, node, resource, arguments: request.arguments, signal: AbortSignal.timeout(10_000), execute: work => lifecycle.execute(work) });
             break;
           }

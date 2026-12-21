@@ -86,7 +86,11 @@ stopped/replaced process is rejected. The desktop Session menu uses this same ac
 - `project.create`: id, title, short summary and optional position.
 - `item.create`: plugin resource and optional projectId/position. This registers an
   existing resource; it does not start a process.
-- `item.add`: pluginId, resourceId, title, data and optional projectId/connectionId/position;
+- `item.add`: pluginId, resourceId, data and optional title/projectId/connectionId/position;
+  `data` holds the type's fields, or `{ url }` for a type created from a URL (`creation.mode: "url"`),
+  which reads it as `workspace_plugins` does for its candidates. A title left out comes from that
+  URL, from fields that lead to one, or from a note's text; any other type needs one. Data that does not fit is refused with the
+  type, each missing, unknown or wrong field and the expected shape;
   uses the plugin's declarative creation contract and current schema version.
   Plugins with provider identity reuse an existing matching resource within the
   same connection, creating a map alias. Read its returned resourceId; do not
@@ -213,9 +217,33 @@ task. Archived references stay attached.
 
 `expectedRevision` is the revision from `workspace_read`. A command that changes,
 moves, hides or removes something that exists must carry it, and a stale one is
-refused with `REVISION_CONFLICT`. A command that only adds may leave it out; it is
+checked against what changed since. A command that only adds may leave it out; it is
 then applied to the current map, retrying up to five times when another writer got
-there first. Passing a revision always keeps the strict check.
+there first.
+
+Through the workspace service (the desktop app's MCP server), a stale revision is not
+refused by itself: the command is applied to the newest map
+when nothing it acts on changed since that revision apart from session status (summary,
+activity, attention, scene, indicators, recaps). It acts on the ids it names, a
+project's members when it archives, sends below, surfaces, restores, deletes or merges
+a project, the other nodes showing an edited item when the edit renames it, the badge
+notes a sent-below item carries (not where they stand), the links and to-dos attached to a deleted or
+merged item, what a sent or placed to-do brings along, the merge target and the item a
+provider reading merges into, the whole map for
+`layout.repair`, the to-do order for `todos.reorder` and `todo.move`, and the view for
+`view.set` and for a delete of the item it shows. An archive or delete is refused when
+the session it would stop started working, or raised an Asking me or My turn signal,
+since; one that finished, or a Finished-tier signal, is not. The table is in the
+specification (AGENT-REVISION-STACK). Status written on another session's node
+(`attention.set`, `node.update` of attention, summary, indicators) also acts on that
+node's status. A `link.save`, `todo.save`, `node.todo` or `node.attach` that carries a
+revision acts on what it names, so it never brings back something removed since. The
+result then carries `rebased: { from, onto }`. When something it acts on changed, or
+what changed in between is not recorded, the whole batch is refused with
+`REVISION_CONFLICT`; the message names each subject and the commits that changed it,
+for example `a changed since revision 41 (revision 42: user:desktop item.update a)`.
+Read again, reconcile those subjects and retry. The legacy stdio server
+(`src/mcp/server.ts`) keeps refusing every stale revision.
 
 | No revision needed | Why |
 | --- | --- |
@@ -223,7 +251,7 @@ there first. Passing a revision always keeps the strict check.
 | `link.save` with a new link id, `todo.save` with a new to-do id | Adds; limits, duplicates and cycles are checked on the current map. |
 | `node.todo` with `enabled: true` | Adding to the list twice changes nothing. |
 | `node.attach` of an item that has no project | Gives it its first project. |
-| `node.update` of `summary`, `activity`, `attention`, `attentionNote` on your own node; `attention.set` on your own node | A session reports its own status (desktop bridge only: it knows the caller's node). |
+| `node.update` of `summary`, `activity`, `attention`, `attentionNote`, `attentionOutcome` on your own node; `attention.set` on your own node | A session reports its own status (desktop bridge only: it knows the caller's node). |
 | `node.rework` | Sets or clears one note of what is being changed on an item; it moves, completes or removes nothing. |
 | `attention.acknowledge`, `attention.restore`, `node.todo.label`, `node.title.generated` | They name the version or title they were written for. |
 

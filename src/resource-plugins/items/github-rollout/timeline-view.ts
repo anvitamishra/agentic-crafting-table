@@ -1,4 +1,4 @@
-import type { JsonObject, MountedResourceView, ResourceRecord, ResourceSnapshot, ResourceViewServices } from '../../types.ts';
+import type { ChoiceSource, JsonObject, MountedResourceView, ResourceRecord, ResourceSnapshot, ResourceViewServices } from '../../types.ts';
 import type { RolloutObservation, RolloutQueue, RolloutQueueRun } from '../../../../packages/provider-runtime/github-rollout.ts';
 import { loadResourceChoices, openResourceChoices } from '../../choices.ts';
 import { openAutoDeploySettings } from './auto-deploy-settings.ts';
@@ -16,6 +16,7 @@ import type { AutoDeployEvent, PhaseTrack } from './auto-deploy.ts';
 import { approvalAttempt, approvalOutcome, approvalUnconfirmed, gateJoin, gateNote, phaseCell, phaseTitle, pipState, rolloutActions, rolloutEmptyHint, rolloutTone, trackCount, trackFold, validationAgents, withAutoDeploy } from './presentation.ts';
 import type { ApprovalAttempt, ApprovalOutcome, RolloutActionId, ValidationAgents } from './presentation.ts';
 import { speedTag } from './validation-speed.ts';
+import { instructionsTag, instructionsTitle } from './validation-instructions.ts';
 
 type Observation = RolloutObservation & { state: string; approvable?: boolean };
 interface ListData { validations: ValidationView[]; events: RolloutEvent[] }
@@ -167,7 +168,7 @@ export function mountRolloutTimeline(container: HTMLElement, resource: ResourceR
    * and the one the service said covers the stage the run has reached. */
   let attached: string | undefined, reveal = false, reuse: string | undefined;
   const report = (message: string) => { if (active && !disposed) { error.textContent = message; error.hidden = !message; } };
-  const validation = { load: 'options', apply: 'trigger', runtime: 'rollout.validation' }, approval = { load: 'rollout.approval.options', apply: 'rollout.approve', irreversible: true };
+  const validation = { load: 'options', apply: 'trigger', runtime: 'rollout.validation' }, approval: ChoiceSource = { load: 'rollout.approval.options', apply: 'rollout.approve', irreversible: true, dismissLabel: 'Don’t approve' };
   const approvalLabels = { menu: 'Approve deployment', loading: 'Checking approvals…', pending: 'Approving on GitHub…', confirm: 'Confirm approval' };
   let approvalWait: { reread(): void; stop(): void } | undefined;
   /** Validation requests answered by a chat validation already covering the stage show it; one that was sent clears that. */
@@ -196,7 +197,8 @@ export function mountRolloutTimeline(container: HTMLElement, resource: ResourceR
   const approveThenValidate = (trigger: HTMLButtonElement, request: JsonObject) => openResourceChoices(trigger, { runAction: async (action, input) => {
     if (action !== 'resource.action' || input?.actionId !== approval.apply) return services.runAction(action, input);
     let result: Awaited<ReturnType<ResourceViewServices['runAction']>> = undefined;
-    try { result = await services.runAction(action, input); }
+    const { answerAtOnce: _atOnce, ...waits } = input.input as JsonObject;
+    try { result = await services.runAction(action, { ...input, input: waits }); }
     catch (failure) {
       const tried = approvalUnconfirmed(failure) && active && !disposed ? approvalAttempt(input.input as JsonObject) : undefined;
       if (!tried) throw failure;
@@ -720,7 +722,9 @@ export function mountRolloutTimeline(container: HTMLElement, resource: ResourceR
     const tag = view.stale ? el('span', 'rv-tag', pixel('hourglass'), view.scope.runId === (currentGroup?.runId ?? view.scope.runId) ? `Attempt ${view.scope.attempt}` : `Run ${view.scope.runId}`) : view.resolvedBy ? el('span', 'rv-tag', `Resolved by ${view.resolvedBy}`) : undefined;
     const followup = body?.followup, origin = view.unrequested ? el('span', 'rv-tag', 'Unrequested') : view.chat ? el('span', 'rv-tag', 'Started from chat') : undefined, amended = followup ? el('span', 'rv-tag', 'Follow-up') : undefined;
     const speed = speedTag(view.speed), paced = speed ? el('span', 'rv-tag', speed) : undefined;
-    card.append(el('div', 'rv-card-head', badge(key, view.stale), who(view), el('span', 'rv-scope', `· ${scope}`), tag, paced, origin, amended, el('span', 'rv-card-right', pips, el('span', 'rv-time', clock(final ? view.finishedAt ?? view.updatedAt : view.updatedAt)))));
+    const toldTag = instructionsTag(view.instructions), told = toldTag ? el('span', 'rv-tag', toldTag) : undefined;
+    if (told) told.title = instructionsTitle(view.instructions!);
+    card.append(el('div', 'rv-card-head', badge(key, view.stale), who(view), el('span', 'rv-scope', `· ${scope}`), tag, paced, told, origin, amended, el('span', 'rv-card-right', pips, el('span', 'rv-time', clock(final ? view.finishedAt ?? view.updatedAt : view.updatedAt)))));
     const { lead, rest } = splitLead(body?.summary ?? '');
     const fallback = key === 'no-report' ? `${agentName(view)} finished without reporting` : view.state === 'requested' ? `Waiting for ${agentName(view)}'s first report` : 'Validating…';
     if (lead) card.append(el('h3', 'rv-card-title', ...inline(lead)));

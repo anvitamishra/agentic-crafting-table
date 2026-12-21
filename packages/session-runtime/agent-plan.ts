@@ -19,9 +19,11 @@ export const RECOVERY_PROMPT = 'Agentic Crafting Table has reopened after closin
 export interface HostedLaunch { prompt: string; data: Record<string, import('../../src/resource-plugins/types.ts').JsonValue>; withoutPermissionPrompts?: true;
   environment?: Partial<Record<import('../remote-boxes/setup-agent-environment.ts').SetupAgentVariable, string>>; tools?: string[]; effort?: 'low' | 'high'; agentType?: string;
   /** Starts it on this permission mode instead of the one Settings give, when it is stricter. */
-  permissionMode?: string }
-/** `effort` and `agent`: the CLI takes `--effort` and `--agent`; unknown is treated as no. */
-export interface AgentCapability { executable: string; version: string; remoteControl?: boolean; autoMode?: boolean; structuredOutput?: boolean; effort?: boolean; agent?: boolean }
+  permissionMode?: string;
+  /** What the agent does and for what, as its Remote Control session is named on a first launch instead of the item title. */
+  remoteControlName?: string }
+/** `effort`, `agent` and `remoteControlName`: the CLI takes `--effort`, `--agent` and `--remote-control [name]`; unknown is treated as no. */
+export interface AgentCapability { executable: string; version: string; remoteControl?: boolean; autoMode?: boolean; structuredOutput?: boolean; effort?: boolean; agent?: boolean; remoteControlName?: boolean; opencodeMini?: boolean }
 export interface AgentPreparation {
   request: import('../core/resource-creation.ts').ResourceCreate;
   state: import('../core/control.ts').WorkspaceState;
@@ -42,6 +44,8 @@ export interface AgentPreparation {
   hosted?: HostedLaunch;
   /** What the service keeps of a moved subagent's conversation (AGENT-HANDOFF-01), applied to any item that starts or resumes it. */
   moved?: MovedMarks;
+  /** The platform of this computer, which bounds the opening prompt passed to the CLI; this process's own unless named. */
+  platform?: NodeJS.Platform;
 }
 
 /** A moved subagent's conversation as the service keeps it: where it came from, the type and the mode it started on. */

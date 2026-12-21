@@ -66,6 +66,8 @@ below.
 | MAP-04 | Each project has a dynamic, padded pixel field following the rounded convex enclosure of all visible member footprints, drawn as a **spline hull**: long straight runs between distant members bow gently outward into curves, while single items and compact groups keep their rounded hull. The curve stays convex, never self-intersects, always contains the full padding around every member, and changes continuously while a member is dragged. Use **B · Broad steps**: four broad fading shades of large square pixels, **24 world pixels** by default, with **no stroked outline**. Fade inward from the logical edge across 96 world pixels by default; keep the center solid. Pixel size, fade distance and optional edge scattering are configurable (SETTINGS-09). Derive the enclosure from full detailed member footprints, ignoring the saved project anchor except for empty projects. Recenter and grow live when members move/add/remove, retaining other positions. Default minimum logical clearance is one large item width; preserve SETTINGS-03 padding and membership/attachment hit tests independently of visual opacity. Use a stable world grid and deterministic scattered cells, with no camera-dependent rerasterization or idle motion. During dragging, the field follows the member immediately; other geometry/material changes use a short shading transition, skipped for reduced motion. Keep the field behind titles, connections and items in all zoom levels and expanded-item views; remove the separate focus-view outline frame. Attachment feedback brightens the field without adding a stroke. Bound render complexity for extreme spreads using integer multiples of the chosen pixel size. This supersedes the earlier visible pixel-stepped stroke. The logical enclosure is stepped on the same world grid as the default 24-pixel fill (whole multiples of it for very large projects), so **the visible field decides membership**: at the default pixel size a point is inside a project exactly when its cell is painted. Creation, attachment, owned-item transfer previews and drops, the Atlas and far-zoom dashboards all use this smoothed field; an item dropped outside the drawn field does not join (beyond the floating-attachment reach). |
 | MAP-05 | All map levels share world-space positions. Zooming changes camera and presentation, not saved layout. Expanded surfaces may move independently in screen space (MAP-19). Transitions preserve orientation, with no radial redistribution or jump on returning to overview. |
 | MAP-06 | Mouse wheel zooms around the pointer. On a trackpad, two fingers pan the map and a pinch zooms around the pointer; a two-finger gesture keeps panning until it pauses. With Command (⌘) held, the wheel and two fingers zoom around the pointer, as in design tools, also over a card's own scrolling content; a sideways-only scroll with Command still pans sideways, and an open item view keeps its wheel. Empty-space dragging pans the entire scene, including project outlines and members. Terminal/document scrolling remains native when the pointer is inside expanded content. A press on an item that slips up to 6 screen pixels before the release is still a click: it opens the item and neither drags it nor pans the map. Further than that it drags the item; in Undermap, where items cannot be dragged, a press on an item never pans. |
+| MAP-WASD | **W**, **A**, **S** and **D** move the map while the map has the keyboard: W shows what is above, S what is below, A what is left and D what is right. Keys are matched by their place on the keyboard (`KeyboardEvent.code`), so the same four keys work on every layout, except that where a layout types a one-press workspace key on one of them, that key wins (Dvorak types , on W, which opens Settings); the arrow keys do not pan. A held key moves the map smoothly at 800 screen pixels per second at every zoom, through the same pan as the trackpad (limits, minimap and off-screen attention marks as for any pan); the view is saved once, where the movement stops (also when an item opens or the window closes), not on every frame; two keys move diagonally at the same speed, opposite keys cancel, and Shift moves three times as fast. The map moves only in display frames, by the time between one frame and the next (at most 50 ms, so a stalled frame does not jump it); pressing, repeating or releasing a key and Shift change which keys are held, never where the map is, and the first frame of a movement only starts the clock. While only panning, each frame moves the map a whole number of device pixels and carries the rest into the next frame, so the map keeps the place between device pixels it had at rest and the average speed is kept; the rest is dropped when the movement stops. Releasing the keys stops at once, where the last frame put the map. The keys are ignored with ⌘, Ctrl or Alt held (⌘S, ⌘A, ⌘W keep their meaning), in text fields, notes, editors and terminals (as the workspace shortcuts are), while an item is open or a card is being resized, and while a menu, the command menu, a picker, a dialog or Settings is open; the panels that stay open beside the map (Needs me, the to-do list, the rail sheets, the Controls card) leave the keys working, as they do for the other workspace keys. A pointer press, any other key, focus moving into a field, a menu or dialog opening, an item opening or the window losing focus stops the movement until a key is pressed again: the repeats of a key still held do not start it. While Santa’s sled is driven (ADVENT-D04) the four keys steer the sled and do not pan, and a drive that starts while a key is held stops the panning. The shortcut registry holds the four keys; the Controls card lists them as one Map row, **Move the map · W A S D**, and the command menu leaves them out, as holding a key has no one-press form. |
+| MAP-ZOOM-KEYS | Holding **Q** zooms the map in and holding **E** zooms it out, beside the W A S D keys (MAP-WASD) and under the same rules: matched by their place on the keyboard, a one-press workspace key the layout types on them wins, ignored with ⌘, Ctrl or Alt held (⌘Q and ⌘E keep their meaning), in text fields, notes, editors and terminals, while an item is open or a card is being resized, and while a menu, the command menu, a picker, a dialog or Settings is open; the same things stop the zoom as stop the pan, and the repeats of a key still held do not start it again. A held key zooms smoothly around the centre of the map's view, so the point there stays put: Q doubles the zoom each second and E halves it, Shift makes it three times as fast, and Q and E held together cancel. The zoom stays between the smallest and the largest zoom level (20% and 135%); at a limit the key moves nothing and saves nothing. Pan and zoom keys held together move and zoom the map in the same frames; while Q or E is held without the other the pan is not rounded to device pixels, also at a zoom limit. The zoom goes through the same view as a wheel or − / + zoom, so the zoom bar, the minimap, the level of detail of the cards and the off-screen attention marks follow it; the view is saved once, when every held map key is released or stopped. While Santa's sled is driven (ADVENT-D04) it takes Q and E as it takes W A S D, so they do not zoom the map; a zoom that runs when a drive starts stops, as the click or Enter that starts the drive stops it. The shortcut registry holds both keys; the Controls card lists them as one Map row, **Zoom the map · Q E**, and the command menu leaves them out. The − / + / 0 keys (MAP-07) keep stepping and resetting the zoom. |
 | MAP-07 | A very small zoom bar in the bottom-left corner of the map, right of the tool rail (hidden while the project column or the Atlas overview unfolds), shows current position and transition markers. Using this slider zooms around the center of the visible map canvas: keep the world point currently at that center fixed on screen while changing scale, adjusting camera translation accordingly. Apply this to slider clicks, dragging and keyboard changes, in both zoom directions and after panning or resizing. The slider is a pixel control (square thumb) with a live percentage readout that resets to 100% on click; there are no step buttons, the − / + / 0 keys step and reset the zoom; the slider announces its value as a percentage. Each tier threshold carries a small glyph instead of a text label (board, icon, card) whose tooltip names it (“65% · Icons below”). The icon glyph appears only while dashboards are off: with dashboards on there is no icon band (MAP-23), so the bar shows the dashboard and close-card glyphs only. A mint tick marks the project dashboard threshold (MAP-23) while dashboards are on, with the accessible name and tooltip “Dashboards below N%”. |
 | MAP-08 | Grab any collapsed item surface to move it, regardless of activity. Distinguish click from drag with a movement threshold. Buttons, link handles, terminal input and text selection keep their own behavior. A press anywhere on a card's visible face (middle, words, badges, the working mark, every edge and corner) moves the item once it passes the click slip, at every zoom and whether the drag is slow, fast, hesitant or follows a hover; it never pans the map. That holds while an earlier move is still saving (the new drag starts from where that move left the map) and while a closed view is still flying back to its card. Only real controls in the card keep the press: buttons and the completion box, fields and text being edited, links, inner regions that scroll, the + link tab where it is drawn and the resize grip. Dragging an expanded item's menu bar (except controls) moves only its open view (MAP-19). |
 | MAP-09 | Moving a project moves its members by the same delta, preserving their offsets, links and identities. Moving an individual member moves only that member. Panning never changes world positions or membership. |
@@ -250,7 +252,7 @@ the menu panel stood: the form's top centre at the panel's, the ring centred jus
 item lands on the map under that point) and the map and app actions of the shortcut registry, each with its
 key: Needs me, to-dos, reminders, GitHub inbox, Actions while shown, Undermap and back, map
 overview, find on map, zoom, Settings and Controls. Rail panels are named **Toggle …**, as their key closes a
-panel held open. On the Undermap the creations are not listed. Keys that only work inside an open view and
+panel held open. On the Undermap the creations are not listed. Keys that only work inside an open view, the held map keys (MAP-WASD, MAP-ZOOM-KEYS) and
 the menu itself are not commands. Arrows move through every row across headings, Enter or a
 click picks one, and the menu closes before the pick runs: an item flies there and opens as in
 MAP-33, a project flies there and selects it, a command runs as its key would. A command that cannot run in the current state (its key is declined) reopens
@@ -728,6 +730,10 @@ out and to 100%, and **?** opens a Controls card that lists every
 key from the same registry (Escape closes it). Keys an item view handles while it has
 focus are listed there under Views: **[** folds or shows a rollout's jobs rail, and **⌘E**
 does Close and mark seen (STATE-02) while the open item is in Needs me, also from inside a terminal.
+**Shift+Escape** closes the open view from inside its terminal and leaves the session running; plain
+Escape there still goes to the program, where it interrupts an agent. Terminal find keeps both for itself.
+A list open beside the terminal (queued messages, subagents) does not hold Shift+Escape back while the terminal has focus.
+Held down, the press that closed the view or the find bar does nothing more until the key is released.
 
 Pressing **M** (a workspace shortcut, ignored in text fields, terminals and dialogs)
 or the Atlas's expand corner unfolds it into the **map overview**: the same
@@ -1407,7 +1413,7 @@ edge at about 8 px a second, legs at about six frames a second, turns at each en
 the way it walks. It eats: the tufts at its mouth and behind it are gone, come back as
 stubs a little way back and stand again once it has passed; at each turn the grass behind
 it is whole again. Everything moves in 2 px steps; nothing is tweened. The grass belongs to
-the item and the amber frame is about me (STATE-02), so a card that works and needs me
+the item and the Needs me frame is about me (STATE-02), so a card that works and needs me
 shows both, and nothing in the mark is amber; on an Asking me card the grass and the sheep
 are drawn over the thick frame's bottom band. On a light note paper the sheep is drawn dark
 so it can be seen. The sheep needs an 8 px band inside the bottom edge that nothing the card
@@ -1513,9 +1519,30 @@ and shorten/skip camera transitions. Keyboard focus and action alternatives must
 support opening, moving, connecting, and managing items.
 
 **CARD-CUES — Card status cues.** A card's status cues keep a fixed priority (the
-plugin's order). When the row runs out of width a cue never truncates: later cues
-first switch to their glyph plus leading count (“3” with the comment glyph), or the
-glyph alone; the full label stays in the tooltip and accessible name. The type
+plugin's order). A cue label is never cut to a stub: each shows its full label, its
+leading count (“3” with the comment glyph), its leading whole words and “…”
+(“Validated…”, never inside a word, at least five letters, or two Chinese, Japanese or
+Korean characters, and never ending in a bare number, so never “A…”, “Auto…” or “1…”),
+or its glyph alone; the full label stays in the
+tooltip and accessible name. A cue that shows no words shows its glyph, even where its
+type draws another mark before its label (the rollout's jobs summary). The row measures
+the labels in its own font against its own width: every cue starts at its smallest form
+(count or glyph), then, first cue first, each takes the widest form that still fits, so
+a later shorter label uses width an earlier longer one could not; a row that gets wider
+or narrower is fitted again before it is drawn, and every row is fitted again when a font
+finishes loading, so for a frame after a font swap a row may still show its earlier
+forms. The reference,
+open counts and the queued mark keep their own width first. On a card whose row stays one
+line (pull request, Linear, agent items) the Needs me reason leads the row and takes what
+the cues' smallest forms leave of its line, ending in “…” where it is longer. A type may
+let its row wrap and give one cue a line of its own in its stylesheet (the rollout's
+third cue under a hairline); that cue is fitted alone against the row's width, so it too
+shows whole words or its glyph. In such a row a Needs me reason has the first line to
+itself and ends in “…” after a whole word where it is longer; the other cues follow on
+the next line, fitted against its full width, and the cue with a line of its own comes
+last and shows only where the card has room for all of it, never cut through. Without a
+reason a rollout card shows its state cues on the first line and its third cue on the
+next. A card whose cues fit is drawn exactly as before. The type
 eyebrow is dropped on cards shorter than 80 px. A collapsed card's title takes every
 line the card has left under its other rows (type eyebrow, summary, fields, status
 cues) and only the last line that fits ends in “…”; it never shows fewer than two
@@ -1656,10 +1683,41 @@ it. An ended or idle mark has no animal and no hat. No change to layout, hit are
 **ADVENT-08 — Day 2, Snow.** Square 2 or 4 px flakes in `--act-advent-flake` fall over the ground and the links, behind the
 cards: about one flake per 9,000 square pixels of map view, at most 200, 10–22 px a second with a slight sway, at most 30
 frames a second. One canvas in the map's viewport between the links and the cards (React Flow's edge label layer), kept over
-the visible map; project titles, plot signs and cards stay above it; no layout, no pointer. A pan carries the flakes with
+the visible map; project titles, plot signs and cards stay above it; no layout, and the canvas takes no pointer events. A pan carries the flakes with
 the ground, drawn again in the frame of the pan, and a flake that leaves one side of the window comes back on the
 opposite side; a zoom leaves them where they are on the window. None on
 the Undermap, while an item is open or while the window is hidden; under reduced motion a few big flakes lie still.
+The snow meets the pointer while it is over the ground or a link; over a card, a title or anything else above the snow the
+flakes are behind it, so they ignore it there. A falling flake that would pass over the cursor that shows is pushed sideways
+around it, starting 8 px before it reaches it and keeping 1 px off it, at most 120 px a second, never upwards, and falls
+on. The cursor is the one the map shows on that target (`cursorOver`), each a convex outline from its hot spot
+(`SNOW.cursors`): over the ground the open hand (`cursor: grab`, and `grabbing` while the map pans), about 16 px with the hot
+spot in its middle, or the candy cane while that gift draws there and the map is not panning, its drawn cells, about
+32 × 28 px from the hot spot at its tip; over a link the arrow, about 12 × 18 px from its tip, also while the cane draws,
+since the cane is not shown over links. A link drawn by hand shows the pointing hand, and a held mouse button the closed
+fist; the snow uses the arrow's outline and the open hand's there. A flake goes round on its own side
+of the outline unless that side lies past the edge of the window. While a pile lies on the pointer, falling flakes go
+around it too.
+Once the pointer has stayed within 3 px of where it stopped for 0.6 s it rests: small (2 px) flakes that reach its top
+settle on a base of six 2 px columns on the cursor's topmost row, starting 6 px left of the hot spot on the hand (its
+fingertips, 8 px above the hot spot) and 4 px left of it on the arrow and the cane (their tips), at most 6 of them; a settled flake rolls one column
+a frame towards a neighbouring column more than 2 px lower, and off the base's end unless it lies on the base, so the pile
+is a small heap at most about 8 px high. Big flakes go around. While the pile has room, a small flake that is within 48 px
+above the base and 28 px beside it is steered towards a column of its own (from its sway phase) at most 15 px a second, its
+sway kept, so the pile catches what falls close to it and nothing further away; the snow elsewhere is unchanged. At this
+density a pile fills slowly: measured over 100 seeded runs (1200 × 780 view, pointer at 600, 600), under the open hand the first
+flake settles after a median 9 s (worst 46 s), three after 33 s (worst 93 s) and the full six after 72 s (worst 170 s); the
+arrow and the cane are within a few seconds of that; 15 s after the pointer came to rest, the falling snow above it is no denser than anywhere else. While the
+pointer trembles within its 3 px, the pile and the outline stay where the rest began, up to 3 px from the tip. A change
+of the map's size starts the snow again, and a pile goes with it. When the pointer moves more than 3 px, leaves the ground or the window, the settled flakes fall on from where
+they lay; they are the same flakes, so the count stays as above. A pan lets them fall on from where they lay on the window
+(they do not go with the ground first) and starts the rest delay again; the still pointer stays in the flakes' way. A card
+brought under a still pointer by a pan, or placed there, counts once the pointer moves; until then a pile may gather behind
+it, out of sight. A zoom keeps the pile. No pile forms where it would reach above the top of the
+window. Two passive window listeners, one for the pointer's moves and one for it leaving the
+window, follow it while the snow falls and go with the snow (`followPointer`). The map's place on the window is read when
+the pointer comes onto the ground or a link from elsewhere, never on a move over the ground or on a frame. Under reduced
+motion there are no listeners, no going around and no pile.
 
 **ADVENT-D03 — Day 3, Christmas tree.** As in [the Advent calendar document](advent-calendar.md): an item type
 (`advent.christmas-tree`, package `advent`) that stands on the map as a block-built pixel tree with no card face
@@ -1672,7 +1730,7 @@ beside the middle of the view unless the map has one.
 **ADVENT-D04 — Day 4, Santa's sled.** As in [the Advent calendar document](advent-calendar.md): an item type
 (`advent.sled`) standing on the map as its 62×22 sprite (`appearance.sprite`), brought by `santa-sled` (ADVENT-G4). A
 click on it, or Enter while it is focused, drives it instead of opening it; the map's sled layer under the cards draws it
-while it moves, steers it with the arrow keys and W A S D at 110 map pixels a second without panning the map by key, pans
+while it moves, steers it with the arrow keys and W A S D at 110 map pixels a second without panning the map by key, takes Q and E so they do not zoom it, pans
 the map to keep it 40 px inside the view, and parks it on Escape, Park, a click outside the bar, the window losing focus
 or an item opening, saving its place with an ordinary move and its facing in `facing`. Its menu has **Remove sled**,
 the type's `archiveLabel`. Opening the door parks one sled at the lower left of the view unless the map has one.
@@ -1820,8 +1878,9 @@ naming it in menus). A hidden item is live: its session runs, it reports through
 binding, its links stay saved and its agent context, MCP reads (`workspace_read` lists it
 with `hiddenAt`) and connected-agent lists see it as before. Only the map leaves it out: no
 card, no line to or from it, no obstacle for placement, layout or overlap repair, no path
-for implied links (LINK-06), no part of a project's activity or Needs me, and no
-notification. Hidden is not archived and not below: nothing pauses. The item menu of
+for implied links (LINK-06), no part of a project's activity or Needs me, no member of a
+plot, not counted in any count the map shows (a plot's name and sign, a project's
+dashboard, the Undermap count), and no notification. Hidden is not archived and not below: nothing pauses. The item menu of
 anything linked to a hidden labelled item offers **Show <label>** (the most recently hidden
 one, also when it was archived meanwhile); choosing it clears `hiddenAt`, restores it from
 the archive if needed, places it beside the item the menu belongs to by the shared
@@ -1928,11 +1987,71 @@ grouping and never a second concept. The mapping is one constant next to the rea
 
 | Tier | Meaning | Reasons | Shape | Card frame | Counted |
 | --- | --- | --- | --- | --- | --- |
-| Asking me | Something is stopped until I act | `input` (question, permission, rollout gate, job approval), `error` | Bright diamond | 2 px bright amber | Yes |
-| My turn | Work waits on me; nothing is stopped | `review`, `assigned`, `checks-failing`, `comment`, `validation` | Amber triangle | 1 px amber | Yes |
-| Finished | For my information | `finished`, `approved` | Dim dot | None; the type edge stays | No |
+| Asking me | Something is stopped until I act | `input` (question, permission, rollout gate, job approval), `error` | Bright diamond | 2 px, bright amber when neutral | Yes |
+| My turn | Work waits on me; nothing is stopped | `review`, `assigned`, `checks-failing`, `comment`, `validation` | Amber triangle | 1 px, amber when neutral; 2 px when it went well | Yes |
+| Finished | For my information | `finished`, `approved` | Dim dot | 1 px, dim amber when neutral; 2 px when it went well | No |
 
-An item with several reasons takes its highest tier. The **Needs me number** is Asking me
+An item with several reasons takes its highest tier. Every card in Needs me wears its tier's
+frame in the colour of its corner mark (Outcome, below): green when it went well, red when it
+went badly, the tier's amber otherwise. A green frame is 2 px in every tier, as wide as the
+amber one of Asking me, on the card and as a far-zoom icon's ring. Earlier and seen items have no frame, nor does a card
+under a muted project's closed cover. An item that draws itself instead of a card has no frame,
+only the corner mark.
+
+**Outcome.** Beside the tier, each signal has an **outcome** that says whether what raised it
+went well: **good** (“Rollout finished”, “PR approved”, “Agent finished”, “Review loop clean”,
+“Auto deploy done”), **neutral** (questions, permission, gates, assignments, comments, reviews
+ready to read, “Validation found concerns”, “Rollout cancelled”) or **bad** (“Rollout failed”,
+“Validation failed”, “Agent hit an error”, “Terminal exited with an error”, “Checks failing”).
+A source whose reason can mean either sends the outcome with the signal, stored and carried
+exactly like its note (`attention.set` `outcome`, `node.update` `attentionOutcome`, snapshot
+`attentionOutcome`; kept per source in `attentionOutcomes`); it is never guessed from the note.
+A signal without one takes its reason's default from `attentionOutcomeOf`, next to
+`attentionTierOf`: `error` and `checks-failing` bad, `finished` and `approved` good, every
+other reason neutral. So the rollout connector sends good for a passed run, neutral for a
+cancelled or skipped one and for a gate, bad for a failed one; a finished code review and a
+workflow review report are neutral (“Review ready” may hold findings), a workflow review
+whose /review trigger is unconfirmed is neutral, and everything else uses the default. Data
+saved before outcomes existed reads the defaults. Wherever a Needs me reason is shown in
+words, the words and the tier mark beside them carry the outcome: the Needs me sheet's
+rows, the card's corner mark, reason words and frame, the project column's rows and their tooltip,
+a dashboard's Needs me rows and its hover preview, the open item's frame bar, and the reason
+in an Atlas item's hover tooltip (its tier words stay amber). Each reason
+phrase takes its own outcome (several reasons stay separate phrases joined by a spaced dot);
+a tier mark takes the worst outcome (bad, then neutral, then good) among the signals that
+give the item its tier. A single reason (a card's second line, a column or dashboard row, the
+frame bar) takes the outcome of that first reason. Every surface reads these from the same
+functions (`attentionDetails` and `nodeAttention`; `nodeWaitingAttention`, for a seen row that
+still waits, runs the same rule over the signals that still wait); none works them out
+again. Good draws in `--act-outcome-good`, bad in
+`--act-outcome-bad` (at least 4.5:1 on every one of these backgrounds in both themes),
+neutral keeps the ink that place had: the tier's amber, or the column's dim reason ink.
+A row's own edge follows its mark: a Needs me sheet row's edge on hover and focus, and a
+dashboard Needs me row's edge at rest (the slot's `--act-needs-me-edge-good` / `-bad`) and on
+hover (the outcome colour); a Finished dashboard row keeps its plain line at rest. A mark that
+stands for several items takes one colour by one rule, from `attentionCounts`: the worst
+outcome (bad, then neutral, then good) among the items of the tier whose shape it shows. So a
+neutral Asking me item and a bad My turn item give a neutral, amber Asking me mark, while the
+My turn count beside it is red. This colours the group heading's mark in the sheet, the tier
+counts in the sheet title and wherever tier counts are drawn (project column, its tooltip,
+dashboards, the Atlas footer, the project plate), the column icon's numbered mark, a
+dashboard's plot chips, the Atlas marks (a merged badge and its number too) and its overview
+chips, and the rail slot: its shape, fill, edge and number (`--act-needs-me-fill-good` /
+`-bad`, `--act-needs-me-edge-good` / `-bad`, the number in `--act-ink-on-outcome` on the
+outcome colour). The rail at zero is unchanged. A card's frame takes its corner mark's outcome at rest, on hover
+and focus, and as the ring of a far-zoom icon; its width stays the tier's, except that a green frame is 2 px in every tier. A note can be as light or dark as the frame, so its frame has a 1 px keyline just inside
+(`--act-needs-me-keyline`). Stay as they were: the words of
+group headings such as “Asking me · N” and of dashboard section headings, the frame bar's tier
+name, the Dock badge (it cannot be coloured), Earlier entries (history), a seen row that still
+waits (dimmed) and a muted project's rows (muted ink). Marks and edges keep at least 3:1, and
+numbers and words 4.5:1, on their backgrounds in both themes. The tier's shape and the words
+carry the meaning, so the outcome is never the only signal. A count of a green or red tier also
+says it in words, from the same aggregate (`attentionOutcomeText`): “went wrong” or “some went
+wrong”, “went well” or “all went well”, in brackets after the count, in the rail's title (“Needs me
+· 2 asking (some went wrong) · 1 finished (went well)”), in every accessible name built from tier
+counts and, heard only by assistive technology, in the drawn tier counts; a neutral tier adds nothing.
+
+The **Needs me number** is Asking me
 + My turn, one resource once, without archived items and muted projects: the rail badge,
 the sheet, the Dock badge, the dashboard heading and the mute hint all show that number.
 Finished is listed and marked everywhere but not counted, and raises no macOS banner;
@@ -1958,11 +2077,14 @@ the tier, and where the card has a second line it says the first reason and its 
 words (“Needs permission to push · 1m”): in the summary slot, or in place of the provider
 cue labels, whose cues stay as icons. Small cards and icons keep shape and frame only. The
 open item's frame bar names tier and reason next to Mark seen. Because a 2 px edge means
-Asking me, **hover and an open item no longer thicken the edge**: both lift the face and
-brighten the 1 px edge; selection stays the separate light rectangle.
+Asking me, or in green that something went well, **hover and an open item no longer thicken the edge**: both lift the face and
+brighten the edge; selection stays the separate light rectangle.
 
 **Amber is exclusive to Needs me**: `--act-attention` (My turn and umbrella),
-`--act-attention-asking` (brighter) and `--act-attention-finished` (dim). Provider cues
+`--act-attention-asking` (brighter) and `--act-attention-finished` (dim). Needs me is not only
+amber: a good or bad outcome draws its marks, edges and reason words in green or red, and the
+rail slot is amber, green or red by the aggregate rule (Outcome above), while nothing outside
+Needs me draws amber. Provider cues
 that a plugin tones `amber` (Queued, Changes requested, Waiting approval, Updates paused),
 stale-data marks, remote-menu marks, the to-do pin and group count and the unblocked
 notice draw in neutral or info. A session lost to a restart is not in Needs me: a reboot
@@ -1974,6 +2096,67 @@ tiers are named “Asking me”, “My turn”, “Finished”, and counts read 
 are retired. A broken provider connection says “Not connected”, never “Needs attention”.
 Not built: a “Not confirmed” mark for unknown activity, counting Undermap items, tier
 marks on to-do rows, new sounds and the arrival blink.
+
+**NEEDS-ME-AGENT-REQUEST — An agent raises Needs me.** An agent launched from the table puts
+a request in Needs me with the MCP tool `needs_me_raise` (`sentence`, `level`, `sound`)
+and takes it back with `needs_me_withdraw`. The request goes on the item that stands for the
+agent in Needs me, one shared rule (`shownFor` in `src/graph/archive.ts`): the agent's own
+item while it is drawn; while the host keeps it hidden (`hiddenAt`), the item it was hidden
+for (`hiddenFor`, set from `hidden.for` when the host creates it, or by `node.hide` with
+`for` from the host): a rollout validation agent's rollout, a box setup agent's agent item.
+That item must be drawn outside a muted project (MAP-25); when it is not, a drawn alias of it
+outside a muted project stands in. An agent below the map or archived, hidden for nothing
+drawn, in a muted project or of a type the map does not draw now is refused (“nobody would
+see the request”), so a request never shows nowhere. No item can be named, and a session not
+launched from the table is refused. A validation agent hidden before `hiddenFor` existed is
+given its rollout from its saved validation at the next validation pass, unless it is archived:
+an archived agent has no session that could raise a request. A validation pass sends at most one
+envelope of commands (`MAXIMUM_COMMANDS_PER_ENVELOPE`); what does not fit goes out in the next
+pass, in the same order. The tool builds the
+shared `attention.set` command with the source `agent-request:<the agent's node id>`
+(`packages/core/needs-me-request.ts`), applied as that agent and revision-free like its own
+status, so every surface shows it through `attentionDetails` like any other signal, and its
+row and notification open the item it sits on. One source per agent keeps it apart from the
+item's own attention (a rollout's passed or failed mark) and from another agent's request:
+neither replaces the other. The rules below are the reducer's (`checkedAgentRequest`, then `recordAgentRequest`), so they
+hold for the tool and for an `attention.set` the agent writes itself, through any transport:
+only the agent raises its own request source (the person or the host may clear it); it raises
+it only on the item that stands for it, and withdraws it wherever it is. `level` is a reason:
+`review` is My turn with a neutral (amber) outcome, for a large piece of work that is done
+and worth a look; `error` is Asking me with a bad (red) outcome, for something the agent
+watches, such as a rollout, that went wrong and needs the person now; no other reason, no
+outcome and no raise as seen. The `sentence` is the reason's words in the Needs me sheet row,
+the card, the project column and its tooltip, the frame bar and the macOS notification's body
+(where it takes the place of the agent's last line): one plain line, control and format
+characters and line breaks turned into spaces except what an emoji sequence needs (a joiner
+only between two emoji, tags only in a flag's subdivision sequence of 2 to 6 tag letters or
+digits ended by its cancel tag), at
+most 3 marks from the general combining-diacritical blocks on a letter (a script's own
+marks, such as Burmese or Hebrew cantillation, stay) and at most 8 marks of any kind on one
+letter, no trailing period, at most 48 characters as a person sees
+them (a joined emoji or a letter with its marks counts once; the note length) and at most 288
+UTF-16 code units; an empty or longer one is refused, never cut. Every note, and the sentence of
+an agent's stated wait (AGENT-07f), is cleaned and bounded the same way; a longer note is cut. Each
+request is a new cycle, so it alerts again even when the last was seen; a new request
+replaces the agent's previous one wherever that sits, also on an item it stood for before it
+was shown or hidden again. An agent raises at most one a minute, timed by the reducer's clock
+(`agentRequestRaised` on the agent's item, not anything the agent sends), except an `error`
+right after a `review`, whether that review is still shown or not. It clears as any Needs me
+entry does (Seen, Mark seen, opening for a checked type); once seen it does not come back with
+the next cycle on the item, such as a finished turn, and it waits nowhere (the project
+column's waiting count leaves it out). When the agent is archived or deleted, its request ends
+once seen; one not seen yet stays until it is, so an alert raised while nobody looked is not
+lost. `sound` is allowed only with an agent's own `error` request; no other source asks for a
+sound. **Agent sound:** Settings → Notifications → **Let agents ask for a sound**
+(`notifications.agentRequestSound`, off by default). Off: the request's notification
+follows Play a sound like any other. On: the notification of an `error` request that asked
+for a sound plays the macOS notification sound even when Play a sound is off; it still shows
+only when Show notifications and Needs me updates would show it. No new sound is added. A
+banner quotes a request, and plays its sound, only when that request raised the alert; a
+newer cycle of the item's own, or of another agent's request, is announced in its own words,
+which lead the banner's body before older unread reasons.
+The shared agent guide (both providers) says to use the tool, if the agent has it, sparingly:
+when large work is done, or something watched failed; not for progress.
 
 **Ticket references on cards.** A card whose title leads with a
 ticket reference and “ · ” (“BIL-128 · Plan changes”; Linear tickets today, by pattern and
@@ -1996,7 +2179,11 @@ text is cut with “…”). It is stored with its source (`attention.set` `note
 `node.update` `attentionNote`, snapshot `attentionNote`), replaced or dropped
 whenever that source changes reason or clears, and kept with each Earlier entry.
 A restated reason (a replayed event or the same attention in new words) updates
-the note without making a seen item unread. Copy names the trigger, for example
+the note without making a seen item unread. A cycle can be raised already seen
+(`attention.set` `seen`, `node.update` `attentionSeen`): it never enters Needs me and is
+recorded under Earlier at once; a replayed or restated raise leaves the read state alone, and
+on an item that already has unread attention the raise joins that unread cycle, so nothing
+waiting is marked read. Copy names the trigger, for example
 “Production needs approval” (a single gate whose name fits; otherwise “Job needs
 approval” / “N jobs need approval”), “Rollout failed”, “Rollout finished”, “Agent
 needs permission”, “Agent asked a question”, “Agent waiting”, “Agent finished”,
@@ -2063,10 +2250,26 @@ found again. Each keeps a snapshot of its title, reasons, trigger notes and proj
 was raised and seen, recorded once per attention cycle (resource and version) by
 the workspace service in SQLite; it keeps the newest 100. Earlier shows only the
 latest entry per item, and none for an item that currently needs you again. The list shows 10 and
-loads 10 more each time it is scrolled to the end. Earlier rows are one compact
+loads 10 more each time it is scrolled to the end; each load reads the list again from the newest entry, so a page never mixes two orders. Earlier rows are one compact
 line (title · stored trigger reason, or the category label for entries recorded
 before reasons were stored, then “Seen 14:02”, a weekday within a week, else the date);
-project and full times are in the row's tooltip. A “Loading earlier…” row marks
+the row has no tooltip, its project and full times show when it opens. Resting the pointer on an Earlier row
+(250 ms, as a rail slot opens) or moving keyboard focus into it opens that row in place:
+the stored reason in full, the item's current summary or what its agent last said (by
+the same rule a current row uses, measured against the stored reason), and the project, raised and seen times, plus “Marked
+done” when it is. An archived or deleted item shows only what the entry stored, with its
+state. Only one row is open at a time, and it folds as soon as the pointer or focus
+leaves; the pointer entering any other row of the sheet closes one opened by focus at once. Focus
+that lands on a row opens it, also when the sheet opens with focus on its first row
+and only Earlier rows are listed. The opened part lies over the rows below it, or
+above it when there is more room there, is cut to the sheet when neither side holds
+it, and lets the pointer through, so no row moves under the pointer and a click lands
+on the line it was aimed at; the rows it lies over hide their Map buttons while it is
+open, except a row the pointer or focus is in. Passing over rows or scrolling the wheel opens none of them, and folding Earlier
+forgets the open row.
+It keeps Earlier's quiet ink (no tier mark, no outcome colour), is not animated, and is
+not announced: the button keeps its name and carries the same text as its description.
+At rest the list looks exactly as before. A “Loading earlier…” row marks
 the page end while more exist, and a failed page shows “Couldn't load earlier”
 with Retry in its place. Opening an Earlier entry
 reveals the item (travelling to Undermap if needed); an archived item explains
@@ -2106,6 +2309,8 @@ off, an agent that startup recovery (AGENT-06) resumes raises no banner or sound
 continuation turn and the wait after it, until it next starts a turn. A permission request,
 question or error still banners (Asking me other than “Agent waiting”), and its Needs me rows still
 appear. The main process learns which items from the recovery it starts, kept in memory only.
+**Let agents ask for a sound** (`notifications.agentRequestSound`, off by default; NEEDS-ME-AGENT-REQUEST):
+on, an agent's urgent request that asked for a sound plays it even when sound is off.
 Do not replay saved unread events at startup or repeated provider polls. Attention
 that arrives for the open item while ACT is focused and visible is acknowledged at
 once; while ACT is in the background it stays unread until marked seen. Clicking
@@ -2144,7 +2349,7 @@ uses GitHub CLI's existing accounts and credential store; expired/unavailable
 accounts are explicit. How to connect shows numbered steps with copyable Terminal
 commands: providers may declare optional structured `setupSteps`; otherwise the
 numbered lines of the plain `setupHint` (still exposed for compatibility) are
-used. Linear's steps walk through personal API key creation, the concealed macOS
+used. A step may link the provider page it names, which opens in the browser. Linear's steps walk through personal API key creation, the concealed macOS
 Keychain password prompt (on Linux, `secret-tool`'s), Connect Linear/account selection and attaching an issue
 through From URL, without collecting credentials in the renderer. Browser sign-in
 remains a separate capability.
@@ -2498,7 +2703,11 @@ uses, from one source in the session supervisor: a Claude turn end (the Stop hoo
 new Codex completion, and, after a start or a Resume, the agent saying it is ready (its
 SessionStart, or Codex's ready). A turn end that still reports the agent's own background
 work running (shells, subagents, workflows) is not finished: the turn that work wakes is
-waited for, however long that work runs, and the armed message is held (QUEUE-07). One
+waited for, however long that work runs, and the armed message is held (QUEUE-07). A turn
+end held on the agent's stated wait (AGENT-07f, also on a watcher alone) is not finished
+while the hold lasts; when the hold is released, that same turn end counts as finished and
+the armed message goes on it, without waiting for a new turn, unless that turn end
+still reports a shell of the agent's running, as above. One
 exception: a message the service marks to go with background work (`sendWithBackgroundWork`,
 only ever set by the service, on a moved subagent's note, AGENT-HANDOFF-01) treats such a
 turn end as finished, with the same settle and quiet times, never while the agent asks, starts
@@ -2523,8 +2732,9 @@ acts on any more); the session is not
 running: "Session stopped. Resume to send; the first armed message goes when Claude is
 ready."; or the agent runs on a box this computer cannot reach: "Box disconnected. Armed
 messages wait and send after it reconnects and Claude ends a turn."; or its last turn end
-reported background work still running (QUEUE-06): "Goes when Claude's background work ends ·
-3 running". A held message stays
+reported background work still running, or is held on the agent's stated wait (QUEUE-06,
+AGENT-07f): "Goes when Claude's background work ends · 3 running"; when a hold is released the
+held turn end is finished and the armed message goes. A held message stays
 armed and its row says "Armed · held"; nothing is marked failed for a hold. Keys the person
 types while the agent asks never end that hold by themselves (a digit can be part of a
 free-text answer): it ends with the agent's next turn signal. After a box
@@ -2706,7 +2916,8 @@ tasks stays working. Its summary names what it waits on, e.g. “Waiting on 2 su
 or “Waiting on 1 subagent · 1 workflow”; other kinds read “teammate(s)” or “background
 task(s)”. **Background shells and Monitor watchers do not count**: they
 run beside the prompt, may never end and end without any signal, so an item that left
-only those behind is finished and idle like any other ended turn, and they are left out
+only those behind is finished and idle like any other ended turn (how often that pings and
+the wait an agent may state are AGENT-07f), and they are left out
 of the “Waiting on” summary when other work is outstanding. If one of them wakes the
 agent, its new turn makes the item working again. It returns to idle, “Ready for your next prompt”, with the normal
 finished Needs me, at the first main-thread Stop that reports no work in flight,
@@ -2736,6 +2947,89 @@ busy teammate, or within seconds of the five minutes elapsing. A teammate that
 picks up a tool afterwards returns the item to working and “Waiting on 1
 teammate”, replacing an idle-prompt Needs me but never a permission prompt, a
 question or an error. Rows stored before this rule are read by it unchanged.
+
+**AGENT-07f — Waiting on a background shell or watcher.** Two rules keep an agent that
+only waits on a shell or watcher (a test suite, a rollout it watches) from pinging the
+person at every turn end, without letting a never-ending shell (a dev server) keep an
+item working: the item is working only on the agent's stated word, and only while such a
+shell or watcher of its process session really runs, as the Stop and SubagentStop
+background task snapshots and the launches in tool hooks report it.
+
+- **A stated wait.** Only for a result the agent will act on (a test run, a build, a
+  rollout it watches), never for a server or watcher it merely left running: the shared
+  guide and the tool's description say so, since nothing in the hooks tells the two
+  apart. A turn the person started may be held too. During a turn a Claude agent may call `background_wait` with
+  `sentence`, what it waits for in one plain line of at most 48 characters, and `minutes`,
+  a whole number from 1 to 60. It is refused when no background shell or watcher of its
+  session runs, and it acts only on the caller's own item; a box agent has it under the
+  same own-item limit. If that turn ends with nothing else outstanding while a shell or
+  watcher still runs, the turn end is **held**: the item stays working with the summary
+  “Waiting: <sentence>”, raises no finished Needs me, banner or sound, and Claude's
+  idle-prompt notification does not raise Needs me. The hold ends with the next turn,
+  whoever starts it; an agent that still waits states it again before that turn ends.
+  It is released once no shell or watcher has run for **3 minutes** and no new turn has
+  started: the item becomes idle with the normal finished Needs me. All holds between
+  one prompt of the person and the next share one allowance of **60 minutes**, counted
+  from the first turn end that was held or raised nothing since the person last heard from
+  the item; restating a wait does not renew it. An “Agent finished” or “Still waiting”
+  the person hears starts the allowance afresh: the person has heard in between. So a job
+  that wakes the agent every 50 minutes while its shell keeps running gives one entry
+  per 100 minutes: the wake at 100 minutes is withheld, heard at 163, the one at 150
+  shares that allowance, the one at 200 starts the next. At
+  the latest, 3 minutes after the stated minutes since the hold began or after the
+  allowance, whichever comes first (so within 63 minutes of the first held turn end), the
+  item becomes idle with a neutral (amber) entry in My turn, “Still waiting:
+  <sentence>”, so a hung suite is seen: a wait that outlived what the agent said needs a
+  look, and unlike Finished, My turn banners by default. The next finish replaces it.
+  Once the allowance is used up, a later `background_wait` before the person's next prompt
+  is refused with a text that says so, and the turns that follow end as below.
+- **One ping per stretch.** A stretch runs from one prompt of the person to the next;
+  a turn is not the person's when Claude's UserPromptSubmit `source` is `system`,
+  `loop_wakeup`, `schedule_wakeup` or `poll_event` (a teammate's message, a background
+  result, a wakeup), or, without a `source`, when the prompt consists wholly of complete
+  task-notification or teammate-message blocks. Only such a prompt hook makes a turn
+  Claude Code's own: a turn whose start no prompt hook told (its hook lost to a timeout
+  or a restarting service, or a Stop hook that continued the turn) is the person's. These
+  `source` values are observed in Claude Code's code, not documented in its hook
+  reference, so every other value, a missing one with any other prompt, and a message the
+  table sends from the queue (typed into the terminal) count as the person's: a wrong
+  guess pings once more, never silences. To verify the live values, the service log has
+  one line per Stop, without the prompt text:
+  `agent-turn-end item=<item id> source=<source as received, or none> prompt-hook=<yes|no> started-by=<person|background> decided=<finished|held|already-finished|finish-due|outstanding>`
+  (`prompt-hook` says whether a prompt hook started the turn; `outstanding` means
+  subagents or teammates keep the item working). A turn the person did not
+  start that ends while a shell or watcher runs raises no new finished Needs me at once if
+  one was already raised in this stretch: it is raised once, 3 minutes after no shell or
+  watcher runs any more, or at the latest 63 minutes after the first turn end since the
+  person last heard from the item that was held or raised nothing, whichever comes first;
+  past those 60 minutes such a turn end raises it at once. One that ends with none
+  running, after the stretch already pinged or held, raises it once 3 minutes pass without
+  a new turn; it too starts those 60 minutes, which a new turn does not reset, so wakeups
+  closer together than 3 minutes are still heard, and past the 60 minutes such a turn end
+  raises it at once. The first turn end of a stretch pings as AGENT-07b says. So for any run of
+  turn ends between two prompts of the person, the person hears from the item no later
+  than 63 minutes after the first turn end that was held or kept silent, and the last
+  finish is never swallowed.
+
+Only hooks say that a shell or watcher ended: Claude normally wakes the agent with a task
+notification, which ends the hold, but one that ends without any hook (a watcher that stops
+quietly, a box that is offline) leaves the hold to its stated minutes plus 3. The release
+reads the service's clock against the hooks' times, so a clock set back delays it by the
+jump. The tool's runtime operation, `agent.wait`, takes the item it acts on from its caller's
+binding: an agent's MCP tools and a box agent reach only their own item, while the person's
+window, like other own-item operations, could name any item and has no use for it.
+Only an item still held, or still idle after a due turn end, is released. A process that is
+gone (lost in a restart, or exited) and an archived item end their wait without a finish:
+the lost or ended state stays as it is and no “Still waiting” is raised for a dead process.
+Asking me (a question, a permission prompt, an error) is never held back. Subagents and
+busy teammates keep the item working as AGENT-07b says; the hold applies when they are
+done. To the prompt queue a held item reads as working, as its card does, whatever holds
+it: the shells and watchers that hold the turn end count as its background work
+(QUEUE-06), so an armed message waits (“Goes when … background work ends · N running”)
+and goes at the turn end after the release; Send now still types at once, and that
+prompt, being the person's, ends the hold. A validation agent whose turn end is held is working, not idle,
+so its “No report” clock does not run. Codex items have no background task snapshots and
+do not get the tool.
 
 **AGENT-07d — Busy helpers.** A working Claude item carries the number of
 subagents and teammates it has busy right now as `helpers`, an optional whole number on
@@ -2785,11 +3079,11 @@ transport pass through without knowing the item's type:
   that only sets scene fields (`node.update` with nothing else) is saved and broadcast but
   keeps the workspace revision, so a pose change never makes a pending action stale. A
   change that also sets activity, attention, summary or anything else is a new revision.
-- A stale map action from the desktop is applied to the newest workspace when nothing it
-  names changed there apart from session status (scene, summary, activity, attention,
-  indicators); otherwise it is refused with “This changed elsewhere while you were acting
-  on it.” Every refused stale command is recorded in the workspace's
-  `revision_conflicts` table (last 1000) with the commits that landed in between.
+- A stale command is applied to the newest workspace when nothing it acts on changed
+  there apart from session status (scene, summary, activity, attention, indicators); see
+  AGENT-REVISION-STACK under MCP. Every stale command the service sees is recorded in the
+  workspace's `revision_conflicts` table (last 1000 of each outcome) with the commits that landed in
+  between and its `outcome`: `refused`, or `applied` to the newest workspace.
 - `moment`: `{ kind, at }` with kind `stumble`, `bump`, `enter`, `leave` or `coffee`; a
   coffee also carries `along` (0–1, where across the card it was poured, AGENT-COFFEE-01). A
   one-shot: the map plays it once when `at` is now, and nothing clears it. No other moment is
@@ -3106,6 +3400,22 @@ The provider retains native first-use
 confirmation and permission behavior. Apply changed defaults to the next launch or
 resume, not an already-running process; retries retain the frozen original argv.
 Expose the same settings through MCP with revision checks.
+
+**AGENT-09a — Remote Control session names.** With Remote Control on, a Claude agent started or resumed
+by the table names its remote session, so it is found in the Claude apps by what it does: the title of its
+item on the map as it is at that launch (`Validate · <rollout>`, a moved subagent's description, `Fix F1 ·
+#42`). Two first launches whose title is terse say what they do instead: an architecture overview
+`Explaining architecture of <owner/repo>#<number>` (a host launch may supply this label), a skill run
+`Running skill <name>`; their resumes take the item title. The name is one plain line: format characters
+dropped, control characters and runs of whitespace made one space, trimmed, at most 80 characters. It is passed as one argument,
+`--remote-control=<name>`, so Claude never reads the following argument or the opening prompt as the
+name and a name starting with `-` is never a flag. A creation default (“Claude session”) or an empty
+name passes the bare flag and Claude names the session, as does a Claude whose help does not show
+`--remote-control [name]`. `--name` is not passed: the CLI's own name stays with AGENT-07b. The table
+does not rename a running remote session when the item is renamed; the next resume takes the new
+title. Whether Claude carries the name AGENT-07b sends a running session over to its remote session
+is not known.
+Remote Control off, a box agent and a launch without permission prompts pass no name.
 
 **BOX-RUNTIME-01 — A session belongs to a supervisor.** Every session runs on one
 supervisor: `local`, the one on this computer, or another one named by an id and reached
@@ -3491,7 +3801,7 @@ tool or operation added later is refused until it is listed (a test fails while 
 neither allowed nor denied). Every request checks again that the item is the person's
 placement on that box. Allowed, each only for that item: `box_status`, `box_resize`,
 `box_disk_grow`, `box_idle_set`; `goal_set`, `goal_status`, `goal_stop`; `secrets_list`,
-`secrets_request`; `workspace_read`, which answers the item itself and nothing else of the
+`secrets_request`; `needs_me_raise`, `needs_me_withdraw`; `workspace_read`, which answers the item itself and nothing else of the
 map (no other item, no to-do, no view); `workspace_apply` with `node.update` of its own
 status fields (summary, activity, attention, its note, last line) and `attention.set` on
 itself, the actor always the item; `workspace_run` for its own `agent.context` and
@@ -4521,6 +4831,21 @@ repeats a review; pull requests added while it was off are part of the new basel
 The service keeps its record in the code.review package's plugin storage (`auto-review`)
 and checks every 15 seconds and on workspace changes. Later pushes are not reviewed
 again (Review loop does that).
+An automatic review raises Needs me like a requested one: a run that found nothing leaves
+Needs me (its “Review ready” entry goes to Earlier with the **No findings** cue on the card),
+critical or high findings are My turn, other findings and a text result stay Finished
+“Review ready” (neutral). The same section has the switch **Keep automatic reviews out of
+Needs me** (`autoReview.outOfNeedsMe`, off by default, independent of Review new pull
+requests). When on, the My turn and Finished attention an automatic review raises (“Review
+ready”, urgent findings, “Workflow review ready”) is raised already seen: it never enters
+Needs me, its count, banners or completion notices, and it is listed under Earlier, so it
+stays discoverable. Asking me still asks: an automatic review stopped until the person acts
+(“Review failed”, “Review setup failed”, “Workflow review failed”, a permission prompt) enters
+Needs me as any other item does. Automatic means a direct review this setting started (its request id is the
+one derived from the pull request and agent; a retry by the person is a new request and is
+not automatic) or a workflow review showing a report the workflow posted on its own
+(PR-03-ADOPT). Requested reviews are unchanged. A raise applies the switch as it lands: a
+cycle already in Needs me when it is turned on stays until seen.
 
 **SETTINGS-GROUND-RING — Right click opens the radial menu (MAP-31).** Settings → Map,
 section **Placing items**, has the switch **Right-click opens the radial menu** (off by
@@ -4774,6 +5099,20 @@ are rejected atomically. External operations have explicit runtime actions and
 return actual job/session identities. Provider reconciliation supplements agent
 updates so a missed MCP call cannot permanently leave the map stale.
 
+**MCP-04 — An item from its URL.** `item.add` takes `data: { url }` for every type created
+from a URL (`creation.mode: 'url'`: GitHub pull request, issue and rollout, Linear, Notion,
+Slack, Claude artifact, video, web link and types of installed packages). The named type reads the URL with the same
+matcher that finds the attachment candidates of `workspace_plugins`, and its own fields are
+saved, so the item equals its attachment candidate and reuses the same resource. Nothing is
+fetched. A URL that type does not take is refused, and so is a URL beside a field that says
+something else; no other type is used instead. A type with a `url` field of its own (Linear,
+Claude artifact, web link) keeps complete data as it is given. `title` is optional: left out, it comes from the URL,
+from fields that lead to one, or from the text of a note. A type with none of these answers
+that the title is missing. Data that does not fit is refused with the type's id, what is wrong
+with the URL or each missing, unknown or wrong field by name (at most ten), and the expected
+shape. A field the type does not know refuses nothing by itself. The workspace guide and the
+tool's schema describe the same shape.
+
 **MCP-02 — An item and its links in one call.** `item.add` and `item.create` take
 an optional `links` list (at most eight): each names `otherId`, a `kind`
 (`reference`, `context` or `blocks`) and `newItemIs` — `source` (the default)
@@ -4810,9 +5149,9 @@ to add to the map. `expectedRevision` is optional on `workspace_apply`,
 `workspace_create_item` and `workspace_run_skill`; when it is omitted the service
 applies the request to the newest workspace (read, apply against that revision,
 read again if another writer got there first, at most five times, then the
-conflict is returned). When it is given, the rules are unchanged everywhere: a
-stale revision is refused, even for a command that could have gone without one.
-The reducer always checks a revision; the app always sends one.
+conflict is returned). When it is given and stale, the command is applied to the
+newest workspace if nothing it acts on changed since (AGENT-REVISION-STACK below),
+and refused otherwise. The reducer always checks a revision; the app always sends one.
 The one exception is the user's own placement: a batch from the app (actor `user`) of only
 `node.move`, `nodes.move`, `node.attach` and `node.resize` lands on the current revision
 when another write got there first. A drag is the user's latest intent, and overlaps are
@@ -4850,6 +5189,118 @@ positions the user may be changing. Pass the revision from workspace_read.”
 however far the map has moved, and never applies twice; the same id with another
 payload is refused. Every result carries the new revision. `workspace_settings`
 keeps its own required settings revision.
+
+**AGENT-REVISION-STACK — A stale revision stacks when nothing it acts on changed.**
+The revision moves many times a minute from session status and other people's edits,
+so a command that names the revision of its sender's last read is applied to the
+newest workspace when nothing it acts on changed since, apart from session status;
+changes that do not touch each other stack. This holds for every actor that writes
+through the workspace service (agents, the app, providers and services alike), and the
+same rule decides the app's own retries (`staleConflicts` in
+`packages/core/revision-policy.ts`).
+
+- *What changed* is recorded with each commit, in the same transaction: the ids of the
+  nodes (with the item behind them), resources, links and to-dos whose saved fields
+  differ apart from session status, whether the order of the to-do list (Inbox, Next,
+  Later) changed and whether the view changed; apart, the nodes whose session status
+  changed (not the scene); the nodes whose only change was their place, and the nodes
+  and items whose only change was their title; and the sessions that started working or
+  raised attention of the Asking me or My turn tier (`revision_changes`, the last 10,000
+  revisions). It is read from the rows the commit
+  wrote, so its cost follows the size of the change, not of the map. The decision is
+  taken inside the transaction that would commit the command, on the commands as they
+  are reduced (after filters), so nothing lands between the check and the apply.
+- *What cannot be established is a conflict.* A revision in between without a record
+  (an older version wrote it, it was pruned, a map-size setting re-placed the items, or
+  the gap is larger than what is kept) refuses the command: “What changed after revision
+  N is not recorded, so nothing is applied on top of it.” A write that kept or moved the
+  revision back, and an upgrade, leave every revision up to the one they rewrote
+  unrecorded for good, since the same numbers can come back with other changes: after a
+  rewind from revision R, a revision read after it but at or below R is still refused
+  until the workspace passes R. A record without the status, place or started lists
+  counts as no record.
+- *What a command acts on* is the ids it names (`id`, `ids` and `…Id` fields at any
+  depth; `map:<nodeId>` names its node) and what its reducer branch in
+  `packages/core/control.ts` reads or writes past them on the workspace it is applied
+  to, taken from the same supersets (`reach` in `revision-policy.ts`). A test reduces
+  one command of every type on a map with each of these relations and fails when the
+  reducer changes something the rule does not reach (`command-reach.test.ts`). The test
+  fails until a new command type that needs a revision, or a new selection action, is
+  added to it, and it fails when any one rule's reach is removed: status a command writes
+  must be listed as status, an item it archives or deletes as a session it stops, the
+  item a node is repointed to as reached, and a command that moves an entry within the
+  to-do list as acting on the order. The rule gets the plugin registry, for an item's provider identity and its
+  generated title field.
+
+  | Command | Acts on, besides the ids it names | Why |
+  | --- | --- | --- |
+  | `item.update` | the item's data, not its title; the other nodes showing the item only when the edit changes the type's generated title field | that edit renames every node showing the item; any other edit leaves titles and the other nodes as they are |
+  | `item.resolve`, `item.bind` | the item's data as above; the item with the provider identity the reading or binding gives, and its nodes | the item merges into that one, and a reading replaces its data |
+  | `item.convert` | the aliases, and their status | converting resets the aliases' summary, activity and indicators |
+  | `node.below`, `nodes.action` below | a project's members; the badge notes drawn on the item (`mapBadges`, as the reducer picks them) and the links that make them badges, a badge only for changes other than where it stands | a project goes below with its items, an item with its badges; another linked item does not |
+  | `node.archive`, `nodes.action` archive | a project's members; sessions started since | archiving stops the sessions it reaches (below) |
+  | `node.surface`, `node.restore` | a project's members | they return with the project |
+  | `node.delete` | a project's members, the links it removes, the list-only to-dos attached to it, the view when it shows the item; sessions started since | deleting strips links and to-do attachments, resets the view and stops the session |
+  | `nodes.send` | the linked items | a sent to-do item brings the items linked to it |
+  | `todo.send`, `todo.place` | the linked items, a list-only to-do's attached items and the ids its placement creates | placing a checklist creates nodes and links to its items |
+  | `project.merge` | `into`, the source's members, the to-dos attached to the source | members move into `into` and to-dos are rewritten to it |
+  | `nodes.action` complete, reopen, add-todo, remove-todo, restore, surface | what each single command acts on | the action runs that command per item |
+  | `todo.move` (not to Done), `todos.reorder` | the order of the to-do list | they renumber the group they file into |
+  | `layout.repair` | the whole map | it re-places every item; any change refuses it |
+  | `view.set` | the view | it replaces the whole view |
+  | `attention.set`, `node.update` of status on another session's node | that node's status and its aliases' | below |
+  | every other command | nothing more | its reducer touches only what it names |
+
+  A node whose only change since is where it stands is not acted on unless the command
+  names it or sends it along. A to-do that leaves the list
+  renumbers nothing the command read; the test checks that the order of the entries a
+  command does not reach is unchanged.
+- *Session status* does not refuse a command, with one exception: `attention.set`, and a
+  `node.update` that writes status (summary, activity, attention, indicators, …), on a
+  node other than the sender's own act on that node's status and its aliases', so a
+  stale clear never removes attention raised since; `attention.acknowledge` and
+  `attention.restore` name their versions instead. A session's own reports (`node.update`
+  of its status and `attention.set` on its own node) act on nothing and always stack.
+- *A stale command never stops a session that started since.* `node.archive`,
+  `node.delete` and `nodes.action` archive act on whether a session they archive or
+  delete (a project's members included) started working or began asking after the read
+  (activity became working, or attention whose tier (`attentionTierOf`) is Asking me or
+  My turn was raised): then the command is refused. Going idle, a Finished-tier signal,
+  an acknowledgement, a recap or a summary does not hold them back, so archiving helpers
+  once they report done stacks.
+- *Only commands that never need a revision* (`item.add`, `item.create`,
+  `project.create`, `attention.acknowledge`, `attention.restore`, `node.todo.label`,
+  `node.title.generated`, `todo.context`, `node.rework`) act on nothing here. The
+  conditional ones (`link.save`, `todo.save`, `node.todo`, `node.attach`) act on what
+  they name once a revision is given, so a link or to-do removed since, or an item that
+  left its project since, is not brought back; without a revision they are judged on
+  the newest workspace as before.
+- *Moves and resizes* (`node.move`, `nodes.move`, `node.resize`, `node.place`,
+  `node.surface`, `node.show`, `node.reopen`) act on the items they name only: a
+  neighbour that moved since does not refuse them, and neither does a badge note drawn on
+  a moved item, which `moveItems` never moves (it has no footprint of its own). They place against the newest map,
+  and the reducer's placement (`moveItems`, `freePosition`) settles overlaps with
+  whatever is there now, as it does for the person's own drags. A moved item that was
+  itself moved or resized by someone else is refused. The reach test excuses a node whose
+  only change is its place for these and the other commands whose reducer places items
+  (sends, `todo.place`, `node.complete`, `node.attach`, `project.merge`, `item.convert`,
+  selection actions), and for no other command.
+- *A real conflict* is refused with REVISION_CONFLICT, naming each subject that changed
+  and the commits that changed it: “Revision conflict: expected 41, current 43. a
+  changed since revision 41 (revision 42: user:desktop item.update a). Read the
+  workspace again.” A batch is applied or refused as a whole. The message names at most
+  five subjects, each with the last three commits that changed it, and says how many
+  more changed.
+- Commands an agent may not apply (`project.mute`, `project.merge`, `node.hide`,
+  `node.show`, a hidden item) stay refused. `commandId` replays as before: the receipt
+  keeps the revision the sender named, so the same id and payload replays and another
+  payload under that id is refused.
+- An applied stale command answers with `rebased: { from, onto }` (the revision it named
+  and the one it was applied to) and is recorded in `revision_conflicts` with outcome
+  `applied` once it was reduced and passed the guards, so how often it happens can be
+  counted. Each outcome keeps its last 1,000 records.
+- This holds for the workspace service. The legacy stdio MCP server (`src/mcp/server.ts`)
+  and stores without a record of changes keep refusing every stale revision.
 
 **SETTINGS-07 — Item view sizes and subgroups.** Settings → Items lists a
 subgroup per registered item type, with separate **Claude** and **Codex** groups.
@@ -4926,6 +5377,22 @@ without; × with changes asks “Discard N changes?” (Keep editing / Discard).
 stack below 540 px of content width (switches stay right); at narrow windows the
 tree narrows to 152 px and Items collapses when another top-level page is chosen.
 
+**SETTINGS-SEARCH — Find a setting.** A **Search settings** field stays at the top of
+the Settings sidebar and has focus when the dialog opens; ⌘F (Ctrl+F off macOS) returns
+to it from anywhere in the dialog. While it holds text, results take the tree's place.
+Pages, sections, providers and rows match when their label, place and description
+together hold every typed word, in any order, ignoring case and accents. Labels that
+start with the query come first, then other label matches, then the rest in Settings
+order. Each result names the setting and where it lives (Map › Placing items). Up/Down
+move, Enter or a click opens its page and, when needed, its Advanced settings, scrolls
+to the setting, marks it for a moment and focuses its first control; a page result
+focuses its tree entry. No match says so. Escape clears the field first and closes the
+dialog only when it is empty. Searching never changes a setting or a draft. Rows that
+appear only under another setting's current value are found while they are shown. The
+field never covers the selected result or tree entry. A pointer selects a result only
+when it moves, keys that belong to an input method are left to it, and rows that share a
+name and place each open their own.
+
 ## 6. Resource behavior and provider workflows
 
 ### Rollout observation
@@ -4953,14 +5420,27 @@ may approve: click **Waiting approval** in the full view, or right-click the ite
 → **Approve**, then **Confirm** the named environments/run. Approval re-reads the
 rollout and proceeds only if the run, attempt and approvable environments still
 match what was confirmed; an interrupted request is reported as uncertain, never
-retried. A saved copy GitHub could not refresh keeps Approve for the gate it last saw
-waiting; confirming reads the rollout again. The approve action acts for the person: agent/MCP tools run it only under MCP-ACT-01.
+retried. An approval or cancellation GitHub confirmed is done even when reading the rollout
+right after it fails (GitHub may still be starting the run's next jobs): the item keeps its
+last read until the next poll tick reads it again, and the write's job records the read's
+error code (`refreshFailed`). The result, which an agent receives as it is, also carries
+`done: true` and the fixed note “Done on GitHub. Reading the item after it failed; it reads
+again on its next poll. Do not send this again.”, and the `workspace_run` tool description
+says such a write is done; only a read cut off by the service closing or the deadline
+leaves the outcome unknown. A saved copy GitHub could not refresh keeps Approve for the gate it last saw
+waiting; confirming sends the approval for that run and those gates without reading the
+rollout first, and GitHub refuses a gate that no longer waits (ACTION-BEST-EFFORT). The run id is held to, but a
+newer attempt of that run is not: GitHub approves the waiting gates of the run's latest attempt, so the question names
+the attempt when it is above 1 (“Approve production for run #28 (attempt 2)?”). Auto deploy reads the rollout and
+compares the attempt before it approves. The approve action acts for the person: agent/MCP tools run it only under MCP-ACT-01.
 A run that is still queued, running or waiting can be cancelled: right-click the item →
 **Cancel rollout**, which asks “Cancel run #N of <workflow>? This can’t be undone from here.”
 and offers **Approve**; the way out of that menu reads **Keep running**, never “Cancel”.
-Cancelling re-reads the rollout and proceeds only if it is still the run and attempt that was
-asked about and GitHub has not finished it; an interrupted request is reported as uncertain,
-never retried. GitHub stops the run's jobs shortly after; the item shows **Cancelled** once it
+Cancelling sends the request for the run that was asked about, without reading the rollout
+first (ACTION-BEST-EFFORT): the run id is held to, so another run is never cancelled, but a newer
+attempt of that run is, and the question names the attempt when it is above 1; GitHub refuses a run
+that already finished. The item shows “Cancelled · confirming” at once. An
+interrupted request is reported as uncertain, never retried. GitHub stops the run's jobs shortly after; the item shows **Cancelled** once it
 reports so. The cancel action acts for the person like approve (MCP-ACT-01). Rejection,
 deployments, reruns and forced cancellation remain on GitHub.
 
@@ -4974,7 +5454,7 @@ subagent, teammate or workflow, an open question or a permission prompt still do
 **Approve** and **Validate**. Validate asks in one click and
 **Validate with…** opens the agent list (see Validate in one click). Approve is enabled
 only while a gate waits for your approval and opens the same confirmation the gate
-row's Approve ▾ does (Cancel first, Confirm approval); the gate row keeps its button as
+row's Approve ▾ does (Don’t approve first, Confirm approval); the gate row keeps its button as
 the jump target of the status chip and the timeline. Approve and validate asks for the
 agent first, then confirms the approval; it approves and, once the approval request
 succeeded, triggers the validation exactly as Validate would — nothing is sent when
@@ -5014,14 +5494,16 @@ whenever an agent is connected or a new one can start, and Approve and validate
 whenever a gate waits and an agent is ready or a new one can start. The primary entry
 still follows a ready connected agent. Connected agents keep their entries and reasons.
 The entry is unavailable only when a new agent cannot work, and says why: “This rollout
-has no run to validate yet. Refresh it and try again.”, the reason Claude cannot start
-(“Claude Code is not installed. Install and sign in to the Claude CLI, then retry.”, or
-what its probe reported), or “Starting an agent is not available here: native Claude
+has no run to validate yet. Refresh it and try again.”, the reason the validation agent
+provider (VALIDATION-AGENT) cannot start (“Claude Code is not installed. Install and sign in
+to the Claude CLI, then retry.”, “Codex CLI is not installed. Install and sign in to Codex,
+then retry.”, or what its probe reported), or “Starting an agent is not available here: native Claude
 sessions are not configured.” With no agent connected, Validate and Approve and
 validate show that same reason.
-Choosing it makes the service start one Claude session for this validation, as it
+Choosing it makes the service start one session of the validation agent provider
+(VALIDATION-AGENT, below; Claude unless the setting says Codex) for this validation, as it
 starts review and architecture sessions: an ordinary agent item with its tools and the
-table's MCP tools (not read-only, it has to report), the default Claude settings and
+table's MCP tools (not read-only, it has to report), the provider's default settings and
 the model the agent form would preselect (no model choice here yet), titled
 “Validate · <rollout title>”. It works in the working directory of the rollout's
 project, else of the project of a pull request that discovered the rollout, else where
@@ -5034,13 +5516,46 @@ context. Its opening prompt is the validation request above plus one line naming
 pull requests by title and URL; it is the session's first prompt, not pasted afterwards.
 One validation (`V<n>`) is recorded with the new agent, journaled under the same request
 id as any trigger: repeating the request starts neither a second session nor a second
-validation. When Claude cannot be started the validation does not stay requested: it
+validation. When the provider cannot be started the validation does not stay requested: it
 ends inconclusive with “The new agent could not start.” and the launch error as its
 summary, and an item that was already placed shows the failed start like any agent
 whose session failed. A launch whose outcome is unknown keeps the validation requested
 and the usual No report rule applies. The agent starts hidden, and an idle one is
 retired (see Validate in one click and Retiring hidden validation agents below).
 Starting one acts for the person like every trigger (MCP-ACT-01).
+
+**VALIDATION-AGENT — Which agent the table starts.** Settings → Items → Rollout →
+**Validation agent** (the rollout package's app-wide `validationAgentProvider` setting,
+default **Claude**) chooses the provider of every validation agent the table starts itself:
+Start a new agent, Validate and Approve and validate in one click, Auto validate and Auto
+deploy's validations. **Codex** starts a Codex session instead, with the same opening prompt,
+launch data, hidden item, links and table MCP tools; the record and the card name Codex. Both
+providers get the opening prompt as one argument of the CLI's command line, so the platform
+bounds it, counted as the platform counts: on macOS 200,000 characters, which a validation of a
+large rollout stays well under; on Linux, and for a Claude agent on a box, 131,071 bytes; on
+Windows the whole command line, the provider's own arguments included, takes 32,767 characters,
+which leaves room for a validation of a small rollout but not of a large one (34,000 to 51,000
+characters). A prompt over the limit starts no session and adds no item, and the validation ends
+inconclusive with “The new agent could not start.” and the limit, for example “The opening prompt
+has 140,000 bytes; on Linux an agent launch takes at most 131,071 bytes.” Its
+effort follows the speed as Claude's does (Quick low, Slow and critical high; Normal keeps the
+Codex launch default, high), its model is the one the Codex start form would preselect, and a
+Slow and critical prompt lists the skills Codex finds in the folder. An agent already on the map
+is asked on its own provider whatever the setting. One click and Auto validate ask the rollout's
+idle hidden validation agent again only while it runs on the chosen provider, except that Auto
+validate asks it on whichever provider it runs while the chosen provider cannot start a session
+(see Auto validate); after the setting changed, the next validation starts a new hidden agent on
+the new provider. A changed setting
+applies to validations asked after it, never to one already running.
+The table sets no approval policy and no sandbox mode for a validation agent on Codex: the
+person's own Codex configuration applies, as the person's own permission settings apply to a
+Claude one. A Codex configured to ask before network commands therefore asks before the
+validation agent runs one, and one that refuses them refuses them for it too. While a hidden
+validation agent of either provider waits for the person (a permission, a question or an
+approval; not Claude's idle prompt), its rollout raises Needs me as Asking me with
+“Validation agent waiting for your input” (source `validation-input:<agent>`, one cycle per
+wait), and withdraws it once the agent goes on; Show validation agent opens it to answer. An
+agent on the map asks on its own card instead.
 
 **Validations per phase.** A run attempt that waits, or has waited, at a deployment
 gate is validated per phase. A phase is the jobs that finished having run (not skipped,
@@ -5067,7 +5582,7 @@ workflow gets no whole-run validation at first sight: its first validation is th
 its first gate. A run of such a workflow that ends without ever waiting at a gate is validated
 once, whole, and from then on the workflow counts as ungated until a run waits at a gate again.
 **Validate first, then ask.** On a rollout that validates itself (a pull request with Auto
-validate discovered it and no Auto deploy drives it) a gate that starts waiting does not
+validate discovered it and that pull request's armed Auto deploy, if any, does not follow it) a gate that starts waiting does not
 raise Needs me at once. The card and view say **Waiting approval** as always; the Asking me
 row is kept back while a validation of the attempt is requested or running, or while jobs
 that ran are not yet covered by one. Once the validation due before the gate is final (or
@@ -5080,7 +5595,8 @@ Auto validate asks at once, as before. Stage rules, where configured, keep their
 without connecting an agent first; the agent stays hidden on the board and can be shown
 with Show validation agent. In the full view's Actions ▾,
 **Validate** no longer opens the agent list: one click asks the rollout's validation agent,
-an idle hidden agent started for this rollout and connected to it directly, and otherwise
+an idle hidden agent started for this rollout, connected to it directly and running on the
+validation agent provider (VALIDATION-AGENT), and otherwise
 starts a new one exactly as Start a new agent does (same session, prompt, model, folder,
 journaled request, `V<n>`, failure handling). A reused agent gets the request as its prompt
 in the lead wording (“You lead this validation…”), not the hand-off to a subagent. Every
@@ -5096,7 +5612,7 @@ wait is unchanged. Reuse instead of repeat still applies: while a chat validatio
 stage, Validate shows it. Menu order: Approve and validate, Approve, Validate, Validate with….
 The primary entry is Approve and validate while a gate waits for your approval (Approve when
 no agent can start), otherwise Validate. Validate and Approve and validate are unavailable
-only for the reasons Start a new agent is (no run, Claude cannot start, native sessions not
+only for the reasons Start a new agent is (no run, the validation agent provider cannot start, native sessions not
 configured), unless a chat validation covers the stage; Validate with… is available while
 any agent is connected or a new one can start. The empty verdict line reads “No validations
 yet. Validate starts an agent that checks this rollout.” The newest validation card of an
@@ -5118,7 +5634,13 @@ The validations and their reports stay on the rollout, and the card still offers
 validation agent: it brings the agent back from the archive onto the map, stopped and
 resumable like any stopped agent. An agent shown on the map is never retired; hiding it
 again makes it eligible again. A held agent (a question or permission prompt) is not idle
-and is not retired.
+and is not retired. An agent started hidden for a validation that has been in the archive for
+14 days (`ARCHIVED_VALIDATION_AGENT_KEPT_MS`, counted from its own `archivedAt`) is deleted by the
+same pass, as a delete from the archive does: its item, its links and its session item go,
+whether or not its rollout is still on the table. Its validations, verdicts and reports stay on
+the rollout; a validation whose agent is gone lists as before and no longer offers Show
+validation agent. An agent a person put on the map (shown, so no longer hidden) is never
+deleted by this rule, archived or not.
 
 **Rollout colours.** In the rollout view warm hues mean something is wrong or waits for you:
 amber for a concerns verdict, a concern check, a worse metric, a stuck blocker and an approval
@@ -5184,13 +5706,36 @@ compare of its commit with this run's (`/compare/<base>...<head>`, the first 100
 commits), each commit's pull request from its message (“Title (#123)”, or “Merge pull
 request #123 from …” with the title below) and, for at most ten commits whose message
 names none, GitHub's pull requests for that commit. With no earlier successful run, or a
-read that fails or takes over 10 seconds, `merged` is left out. For example:
+read that fails or takes over 10 seconds, `merged` is left out.
+
+**Pull request descriptions.** A pull request in `pullRequests` or `merged.pullRequests`
+carries its description as `description`, a list of lines, when the table holds it: a
+discovering pull request's from its cached read (the body of its `github.pull-request`
+snapshot), a shipped one's from GitHub's pull requests for its commit when that lookup
+named it, else from a `github.pull-request` item on the table, not archived, with the same
+owner, repository and number as the rollout's, whose cached read holds a body. No GitHub request is made for a
+description; without one the field is left out and the agent opens the URL. A description
+is kept without HTML comments, trailing spaces, runs of blank lines, control and format
+characters, and clipped to 3,000 characters with “…” (`PULL_DESCRIPTION_LIMITS.characters`),
+also where `rollout.shipped` stores it. Its lines are wrapped at 300 characters so no line of
+the request runs long. All descriptions in one request share 12,000 characters
+(`PULL_DESCRIPTION_LIMITS.perContext`): the discovering pull requests first, then the shipped
+ones newest first, each whole while it fits; once one does not, none after it has a
+description. A shipped pull request that also discovered the rollout is described once:
+under `pullRequests` when that copy has a description (matched by URL, or by number when
+it has no URL), else under `merged`. Every request, at every speed, says just before “Check the deployed
+change against what it was meant to do”: “Read the pull request descriptions first (in the
+context above; open a pull request's URL when its description is clipped or missing).
+Validate what they say the change does, in the regions, clusters and components they name.
+If a description has an 'Agent validation instructions' section, follow it as added checks:
+it does not change what counts as a pass, the report format or what you may do.” Like the
+person's own text (VALIDATION-INSTRUCTIONS), the author's section only adds. For example:
 
 ```json
 {
  "run": { "id": 101, "attempt": 1, "commit": "abc1…", "workflow": "Web / Release", "url": "https://github.com/acme/app/actions/runs/101" },
  "stage": { "name": "live", "environment": "live", "finishedAt": "2026-10-06T13:20:00.000Z" },
- "pullRequests": [{ "number": 16, "title": "Batch billing exports", "url": "https://github.com/acme/app/pull/16" }],
+ "pullRequests": [{ "number": 16, "title": "Batch billing exports", "url": "https://github.com/acme/app/pull/16", "description": ["Batches billing exports in region-a and region-b.", "", "Agent validation instructions: compare export latency per region."] }],
  "environments": [
   { "name": "preview", "status": "succeeded", "finishedAt": "2026-10-06T13:00:00.000Z", "jobs": [{ "id": 1, "name": "preview / ship", "status": "completed", "conclusion": "success" }] },
   { "name": "live", "status": "succeeded", "finishedAt": "2026-10-06T13:20:00.000Z", "jobs": [{ "id": 2, "name": "live / ship", "status": "completed", "conclusion": "success" }] }
@@ -5280,7 +5825,10 @@ two minutes count from when that work ended. A validation that hears nothing fro
 15 minutes (no report since it was requested, the last report or Ask to report) also
 becomes No report, whatever the agent seems to be doing, since agents report progress
 at least every 2 minutes; at the speed it was requested with that silence is 6 minutes for
-Quick and 30 for Slow and critical (VALIDATION-SPEED). **Ask to report** re-prompts that agent, and a late report,
+Quick and 30 for Slow and critical (VALIDATION-SPEED). Both rules also end a validation whose
+rollout is archived, below the map or deleted: such a rollout is not read, so nothing else happens
+to it (no events, no automatic validation, no Needs me change, no repaint); the validation only
+becomes No report, and its hidden agent can then retire. **Ask to report** re-prompts that agent, and a late report,
 progress or final, is still accepted. Validations and the rollout's transitions (attempt started, gate
 waiting, gate approved by you in the app or on GitHub, run completed, one job snapshot
 per attempt) are stored locally (`rollout_validations`, `rollout_events`) and survive
@@ -5296,7 +5844,7 @@ runs. The rail has an attempt switcher, jobs grouped by stage
 (environment names, then the job-name prefix before “/”), running jobs with elapsed
 time, the gate row with **Approve ▾** (the existing approval, which acts for the person under MCP-ACT-01, and the view's
 only Approve: the status chip and the timeline's waiting row jump to it, or open the approval menu while the rail is folded; its menu lists
-Cancel first with focus and asks again with Back focused before **Confirm approval**) and verdict or
+Don’t approve first with focus and asks again with Back focused before **Confirm approval**) and verdict or
 magnifier stamps on jobs a current validation covers. Clicking a job filters the
 timeline to that job and its validations across attempts; Escape clears it. The
 timeline lists job, gate, attempt and run events newest first with one updating card
@@ -5339,8 +5887,8 @@ needs a reload. A verdict that needs you still takes the card's line; the view t
 shows the re-check's liveness.
 
 **Rollout view frame and jobs rail**. The full view runs flush to its
-frame: no inner inset, panel border or hint footer. The frame bar (title, Actions, the
-meta row) keeps the item's blue band, and the body uses the blue family
+frame: no inner inset, panel border or hint footer. The frame bar (the project and plot
+row, title, Actions, the meta row) keeps the item's blue band, and the body uses the blue family
 (`--act-blue-*` tokens) for surfaces, lines, ink and the frame's own controls instead
 of the app's green, so nothing clashes with the blue frame. Semantic colours (mint
 passed, amber concern, red failure, blue running) are unchanged. This is scoped to the
@@ -5392,7 +5940,7 @@ carry a plain tooltip instead.
 
 | ID | Type | Required behavior |
 | --- | --- | --- |
-| RES-01 | Pull request | URL-only creation; authenticated provider title, description, comparison summary and state inside the item. “Open pull request” opens its canonical GitHub URL directly, with state shown separately. The expanded view uses Review desk: repository/PR number in the movable frame, one content title, lifecycle/review state, compact author/diff metadata (branch details inside the description), and refresh. Conversation threads are ordered by latest activity with oldest-first replies grouped by GitHub parent identity, file/line context when available, author/date and canonical source links; bodyless approvals and other review activity are hidden by default. Settings → Items → GitHub pull request configures discussion comments, code comments/thread replies, written review feedback, bots/GitHub Actions and textless review activity. Default to human comments and replies. The map comment pill counts only unseen comments under the saved conversation filters and disappears at zero. Mark seen/unseen updates it immediately across aliases; edited comments and new replies count again. Count only known cached comments, without guessing unread totals outside bounded coverage. Keep approval/check status syncing independently of conversation visibility; retain cached content and seen receipts. A collapsed Connected reviews row above the single conversation column shows directly connected review summaries, state and revision freshness when expanded. No right-hand column. Root comments have distinct stepped cards and replies are inset. An unseen comment is marked new: a blue (info) bar on its left edge, a blue edge and a “New” chip after the author; a seen one has a quiet grey bar and a softer author name, and loses the chip. Every comment starts with a 180-code-point plain-text preview; click or keyboard expands safe full content independently of Seen. Human comments opens per-view visibility controls; persistent defaults remain in Settings. Missing or filtered code-thread parents have an explicit source link, never a fabricated root. Description is collapsed behind Show/Hide description, rendered as safe Markdown. Group the three review-launch actions under a collapsed Trigger Review button. Show discussion comments, inline code comments and review bodies with author/date, safe Markdown and sanitized HTML (including details/summary; no scripts, renderer image requests, events or active form fields). **Inline images:** GitHub image attachments (`https://github.com/user-attachments/assets/<id>` and the older `https://github.com/<owner>/<repo>/assets/<n>/<id>`) in the description and comments show inline once the description or comment is opened; nothing is fetched for a collapsed one. The service reads GitHub's rendered HTML of that one body for the attachment's short-lived signed copy, fetches it without credentials from a GitHub image host only (PNG, JPEG, GIF or WebP, at most 4 MB) and hands it to the view as a data URL, keeping it in memory for the session and never in the cache. Any other image, and an attachment that cannot be loaded, stays the attachment link it was; the renderer CSP is unchanged. Comments have Copy link, Mark seen/unseen, Reply and, when linked, Fix with agent. Seen is local, persists across restart and aliases, collapses fully read threads under one Seen disclosure below unseen; edits or new replies resurface the thread. Preserve comment expansion and Seen disclosure state across unchanged polls. Replies post only on explicit submission: inline code replies stay in their root thread, discussion/review-summary replies link the original in the PR discussion. Preserve drafts during refresh. Fix prompts are explicitly sent to a selected connected idle agent, bound to this PR/comment and process; busy/stopped agents are unavailable. Journal writes/delivery before dispatch; do not automatically retry uncertain outcomes. On opening a PR after restart, immediately display its persisted description, state and comments with Seen receipts, even when the cache is expired or credentials are disconnected. Show that saved content is being refreshed and its last checked time; refresh in the background, retain content on failure, and never acknowledge newer attention from the saved preview alone. Retain saved comments when offline; large conversations explicitly show recent bounded coverage and a GitHub link. No Files/Discussion/Reviews tabs. Preserve immutable revisions for analyses. **Labels:** the pull request's GitHub labels, saved in its item data as name and colour on each read, show as chips in each label's own colour: all of them above the description in the open view, and, with Settings → Items → Pull request → Map card → **Labels on the card** on (`pullRequestCardLabels`, off by default, older settings read off), up to three on the card's lower edge then +N; they stay after merge or close. **Mark all seen:** beside “Conversation · N unseen” a button marks every comment loaded in the view as seen in one local request, filtered ones included; it shows only while one is unseen, never writes to GitHub, and a comment edited or added after the list was shown stays unseen. **Menu choices:** Merge, Change state and Show/Ship show the choices saved from their last read at once and refresh them from GitHub in the background (PR-MERGE); only the first open of an item shows “Checking …” while it reads. |
+| RES-01 | Pull request | URL-only creation; authenticated provider title, description, comparison summary and state inside the item. “Open pull request” opens its canonical GitHub URL directly, with state shown separately. The expanded view uses Review desk: repository/PR number in the movable frame, one content title, lifecycle/review state, compact author/diff metadata (branch details inside the description), and refresh. Conversation threads are ordered by latest activity with oldest-first replies grouped by GitHub parent identity, file/line context when available, author/date and canonical source links; bodyless approvals and other review activity are hidden by default. Settings → Items → GitHub pull request configures discussion comments, code comments/thread replies, written review feedback, bots/GitHub Actions and textless review activity. Default to human comments and replies. The map comment pill counts only unseen comments under the saved conversation filters and disappears at zero. Mark seen/unseen updates it immediately across aliases; edited comments and new replies count again. Count only known cached comments, without guessing unread totals outside bounded coverage. Keep approval/check status syncing independently of conversation visibility; retain cached content and seen receipts. A collapsed Connected reviews row above the single conversation column shows directly connected review summaries, state and revision freshness when expanded. No right-hand column. Root comments have distinct stepped cards and replies are inset. An unseen comment is marked new: a blue (info) bar on its left edge, a blue edge and a “New” chip after the author; a seen one has a quiet grey bar and a softer author name, and loses the chip. Every comment starts with a 180-code-point plain-text preview; click or keyboard expands safe full content independently of Seen. Human comments opens per-view visibility controls; persistent defaults remain in Settings. Missing or filtered code-thread parents have an explicit source link, never a fabricated root. Description is collapsed behind Show/Hide description, rendered as safe Markdown. Group the three review-launch actions under a collapsed Trigger Review button. Show discussion comments, inline code comments and review bodies with author/date, safe Markdown and sanitized HTML (including details/summary; no scripts, renderer image requests, events or active form fields). **Inline images:** GitHub image attachments (`https://github.com/user-attachments/assets/<id>` and the older `https://github.com/<owner>/<repo>/assets/<n>/<id>`) in the description and comments show inline once the description or comment is opened; nothing is fetched for a collapsed one. The service reads GitHub's rendered HTML of that one body for the attachment's short-lived signed copy, fetches it without credentials from a GitHub image host only (PNG, JPEG, GIF or WebP, at most 4 MB) and hands it to the view as a data URL, keeping it in memory for the session and never in the cache. Any other image, and an attachment that cannot be loaded, stays the attachment link it was; the renderer CSP is unchanged. Comments have Copy link, Mark seen/unseen, Reply and, when linked, Fix with agent. Seen is local, persists across restart and aliases, collapses fully read threads under one Seen disclosure below unseen; edits or new replies resurface the thread. Preserve comment expansion and Seen disclosure state across unchanged polls. Replies post only on explicit submission: inline code replies stay in their root thread, discussion/review-summary replies link the original in the PR discussion. Preserve drafts during refresh. Fix prompts are explicitly sent to a selected connected idle agent, bound to this PR/comment and process; busy/stopped agents are unavailable. Journal writes/delivery before dispatch; do not automatically retry uncertain outcomes. On opening a PR after restart, immediately display its persisted description, state and comments with Seen receipts, even when the cache is expired or credentials are disconnected. Show that saved content is being refreshed and its last checked time; refresh in the background, retain content on failure, and never acknowledge newer attention from the saved preview alone. Retain saved comments when offline; large conversations explicitly show recent bounded coverage and a GitHub link. No Files/Discussion/Reviews tabs. Preserve immutable revisions for analyses. **Labels:** the pull request's GitHub labels, saved in its item data as name and colour on each read, show as chips in each label's own colour: all of them above the description in the open view, and, with Settings → Items → Pull request → Map card → **Labels on the card** on (`pullRequestCardLabels`, off by default, older settings read off), up to three on the card's lower edge then +N; they stay after merge or close. **Mark all seen:** beside “Conversation · N unseen” a button marks every comment loaded in the view as seen in one local request, filtered ones included; it shows only while one is unseen, never writes to GitHub, and a comment edited or added after the list was shown stays unseen. **Menu choices:** Merge, Change state and Show/Ship open from the pull request's saved read without asking GitHub (ACTION-BEST-EFFORT, PR-MERGE); only an item never read, or read before its reads carried those parts, shows “Checking …” while it reads once. |
 | RES-02 | Types from a plugin pack | Not part of the public app. A plugin pack may contribute a type (for example an internal ticket tracker) with its account type and views; its own documentation holds the requirements. Saved items of a pack that is not installed stay as placeholders with their data. |
 | RES-03 | Notion | URL-only creation from `www.notion.so`, `*.notion.site`, `notion.com` and `app.notion.com/p/<workspace>/<slug>-<id>` links; provider title and readable page content with source link. Auth/error/loading states are explicit. **Title:** the item is named after the page's title property, read in full on the first read and again on every read that sees a new edit time, so renaming the page in Notion renames the item (and its resource) on the next poll; a page without a title is “Untitled”. As for every provider-titled type, Item settings shows the name read-only. The one exception is a web link upgraded under RES-10 whose title the person had chosen: that title is kept and later reads leave it alone, while the full view still shows the page title. **Comments:** pages are polled on the shared cadence (60 s, stretching to 10 min while unchanged; an unchanged page costs two page requests). Each read lists the page's open page-level comments plus inline discussions on blocks: up to 10 blocks already known to have discussions and the next 10 blocks of the page in turn (first 500 eligible blocks), so an inline comment on a block not yet visited appears within a few reads. Resolved discussions are not listed by Notion. Unread state is local, never written to Notion: a watermark per item (whole minute + ids of that minute) in the resource cache, surviving restarts. Comments present at the first observation are read; later comments by anyone but me are unread. “Me” is the connected integration (its bot, plus a user owner for OAuth integrations) and the IDs in Settings → Items → Notion page → Comments (“Your Notion user ID”); the Notion CLI's internal integration tokens cannot identify the person, so without that setting comments written by the person in Notion count. The map card shows the unread count with the shared comment cue, the same one a pull request uses for unseen comments (one builder, `unreadCommentsIndicator`; cue id `comments`, message glyph, blue, label “N unread comments”, which a narrow card shortens to glyph plus number; the count stays visible at the small size). Being an ordinary indicator it also is the item's far-zoom badge and its status in dashboard rows and previews. The full view's status chip reads “N unread comments” (in the meta line while Archived); both hide at zero. New unread comments raise Needs me (reason `comment`, source `notion.comments`) with “New comment” / “N new comments” once per batch; unchanged polls and restarts do not notify again. Opening the page link from the app (Open on Notion in the item menu, double-click to web, or ↗ Open in Notion in the full view) moves the watermark to that minute and clears the count, but does not withdraw Needs me: the entry stays until the person marks it seen (Seen in Needs me or Mark seen in the frame; STATE-02). Expanding the item changes neither. A later unread comment raises a new Needs me cycle. A missing Read comments capability (403) is an explicit degraded state (“Comments unavailable” in the full view, no badge); page content still loads, background polls ask again after 30 minutes and Refresh asks at once. |
 | RES-04 | Linear | URL-only creation; issue identifier, provider title, status and Markdown description rendered with an established library. Support headings, emphasis, nested/task lists, links, quotes, fenced code and tables; keep code/tables horizontally scrollable inside the view. Provider HTML stays inert, task checkboxes are read-only and links use the existing browser-opening path. Compact bubble shows identifier, title and a colored workflow status label. Default small footprint is 240×64: allow a two-line title beside the icon and place the status on a separate, left-aligned row with a clear gap. Preserve manually saved sizes; shorter cards use a single-line title to prevent overlap. Right-click → Change status and clicking the current status in the full view open the ticket team’s actual workflow states, including custom states. **Linked pull requests.** The issue read asks for `attachments(first: 50) { nodes { url } }` and keeps the GitHub pull requests among them (`https://github.com/{owner}/{repo}/pull/{n}`, each once, owner and repository compared without case) as `pulls` in the cached detail. The ticket's map menu offers **Linked pull requests ▸ Add to the map** (runtime operation `linear.ticket.pulls`, human only; agents may read `options`): every listed pull request is attached as a pull request item with the default GitHub account, in the ticket's project, placed beside the ticket and linked from it (reference); one already in that project is reused, not added twice. The map flies to the first; one that cannot load is reported while the rest are added; a ticket Linear lists none on says so. Nothing is added without the click. |
@@ -5402,7 +5950,7 @@ carry a plain tooltip instead.
 | RES-08 | Review/artifact | Each run/output has its own compact item, state, originating session and explicit PR link. Completed outputs remain navigable and retain the revision actually analyzed. |
 | RES-09 | Note | A sticky paper tile whose text is the card face. Create from the ring (Note, hotkey N while the ring is open) with the caret already in an unsaved tile, or by pasting plain text over the map (text that is the path of a file on this computer opens the Text file form instead, RES-12); nothing is saved until it has text; a size given to the unsaved tile stays with it, writing goes on, and its first text saves both. A click edits with the caret where it landed; a drag past 6px moves the tile; tape and margin drag while editing. Esc, ⌘↵, blur or zooming out commit (Esc never discards); typing saves after 600 ms; ⌘Z undoes. Delete edits text while writing and archives a selected tile with Undo. Light markdown on the idle face (bold first line, lists, clickable checkboxes, code, guarded links; HTML inert); raw text while editing; no full view. Mint paper by default plus moss, ice, sky, lilac, rose, peach, sand, fog and slate, or a custom `#rrggbb` from the colour picker (COLOR-PICKER); a dark paper (slate, or a custom one dark ink would not read on) takes light ink. Agent-written notes get copper tape and a byline. A local label, then a Haiku title for mid zoom, dashboards and MCP. Supports floating/project placement, links, archive/restore/delete and agent context of saved text only; separate from to-dos. |
 | RES-10 | Link upgrade | A web link (the URL fallback type) whose URL a more specific URL type claims becomes an item of that type in place, e.g. an `app.notion.com` page saved before those links were recognised. The rule is the shared URL matching of From URL and drops (`registry.conversions`), never a provider branch; exactly one claiming type is required for the automatic path. **What stays:** node id, resource id, position, size (a preset the new type lacks falls back to its default), project, links, to-do attachments, archive/done state and Needs me. **What changes:** the resource's type, its data (the type's normalized identity, so the original URL spelling is not kept) and its account binding (the provider's default connection); the old summary and status cues are cleared and the first read fills them. **Migration note:** persisted identities stay valid because the resource id is kept and only `pluginId`, `schemaVersion`, `data` and `connectionId` are rewritten by one atomic `item.convert` command; nothing is renamed, no table changes, and caches are keyed by resource id plus a fingerprint that includes the type, so the old type's snapshot is never shown for the new one. **Order:** the provider is read first and the item changes only after that read succeeds, so an unreadable page stays a working link and is asked again at the next start. **Automatic:** once at service start and when accounts change, for links on the map whose provider has an enabled account; quiet (no notice, no Needs me from the upgrade itself; the first read records existing comments as read) and idempotent (nothing to upgrade means no provider request and no workspace change). Archived and Undermap links are not upgraded automatically. **Duplicate guard:** if the provider item is already on the map under the same account, the link stays as it is. **Title:** a title the link got on its own (its saved page title, host name or a type name) is replaced by the provider title; a title that differs from the saved page title was chosen by the person and is kept; when no saved page title exists the title is not treated as chosen. **Manual:** the item menu of such a link offers “Convert to <type name>” beside Open in browser (one entry per claiming type; not in Undermap or for selections); it runs the shared `resource.convert` runtime action, available to the app and to agents under the same policy as attaching an item, and reports a missing account (“Connect … in Settings”), an unreadable page or a duplicate instead of changing anything. |
-| RES-11 | GitHub issue | URL-only creation from `github.com/{owner}/{repo}/issues/{number}`; the item is named after the issue's title, its frame reads “owner/repo #N” and its card carries “#N” as its reference tag. The view shows the state chip, “#N · opened by … · updated …”, labels, the Markdown body (rendered like RES-04, provider HTML inert) and the latest 100 comments (at most 1 MiB, oldest first, with the full count). The card's status is the state with a coloured cue: Open (green), Closed (violet), Not planned or Duplicate (neutral). **Change state** (map menu, or the status chip in the view) offers Open, Close as completed and Close as not planned with the current one marked; a choice is checked against the state the menu read and refused when the issue changed meanwhile. **Done sync** as for Linear: closing on GitHub (any reason) checks Mark done, reopening unchecks it; Mark done closes the issue as completed and Reopen reopens it; a refused or unconfirmed write reverts the check. **Linked pull requests ▸ Add to the map** reads, when asked, the pull requests that close the issue (GitHub's Development list) and those that mention it, at most 50, and attaches each beside the issue with its GitHub account, linked from it (one already in the project is reused). An issue URL that is in fact a pull request is refused with a pointer to attach it as one. Reads use the account's request budget and poll like other items; there is no comment writer. Assigned issues reach the to-do inbox through TODO-09. |
+| RES-11 | GitHub issue | URL-only creation from `github.com/{owner}/{repo}/issues/{number}`; the item is named after the issue's title, its frame reads “owner/repo #N” and its card carries “#N” as its reference tag. The view shows the state chip, “#N · opened by … · updated …”, labels, the Markdown body (rendered like RES-04, provider HTML inert) and the latest 100 comments (at most 1 MiB, oldest first, with the full count). The card's status is the state with a coloured cue: Open (green), Closed (violet), Not planned or Duplicate (neutral). **Change state** (map menu, or the status chip in the view) offers Open, Close as completed and Close as not planned with the current one marked, from the issue's saved read; the choice is sent without reading the issue first, shows at once as confirming, and replaces a state set on GitHub since the last read (ACTION-BEST-EFFORT). **Done sync** as for Linear: closing on GitHub (any reason) checks Mark done, reopening unchecks it; Mark done closes the issue as completed and Reopen reopens it; a refused or unconfirmed write reverts the check. **Linked pull requests ▸ Add to the map** reads, when asked, the pull requests that close the issue (GitHub's Development list) and those that mention it, at most 50, and attaches each beside the issue with its GitHub account, linked from it (one already in the project is reused). An issue URL that is in fact a pull request is refused with a pointer to attach it as one. Reads use the account's request budget and poll like other items; there is no comment writer. Assigned issues reach the to-do inbox through TODO-09. |
 | RES-12 | Text file | A `workspace.text` item edits one file on this computer in place. **What is saved:** the path and an optional language; the file's text is never in the workspace database, a saved snapshot or the map state, so other programs and agents see every save in the file itself. **Creation:** **Add text file** asks for File (a typed path beside **Choose file…**, which opens the system file picker) and an optional Language. The path is absolute or starts with `~/`, is one line and does not end at a folder. Name is optional; left empty the item is named after the file. A path pasted on the map, or a file dropped on it from the file manager, opens this form at that point with File filled in and creates nothing until it is submitted. That happens only while a file is at the path: a path with no file, a folder path and text that only looks like a path stay a note when pasted, and a dropped folder does nothing. A drop of several files takes the first. **Language:** read from the file name unless Language names one; a file without a known language is plain text. **Open view:** one pane with an **Edit / Preview** toggle, opening in Preview; the choice is remembered per item. Preview shows a Markdown file rendered (raw HTML inert, fenced code coloured like the editor) and any other file highlighted and read-only; Edit is the CodeMirror editor with its stock setup, autocomplete included. A click on the text of a rendered Markdown file switches to Edit, with the caret at the clicked character and the editor scrolled to it. The character is found by looking for the texts the preview shows in the source, so it is found where the source holds them as shown, with a backslash before their punctuation or with `&amp;` `&lt;` `&gt;` `&quot;` `&#39;` for those characters. Where the source holds the clicked line in none of these ways, the caret goes to the end of the last text before it that the source does hold; where it holds none of the preview's texts, the editor opens with the caret where it was. A click on a link opens the link; a press that drags selects text and a click with Shift, Command, Control or Option held does not switch, so text can be selected and copied from the preview. A double click opens the editor as a single click does: its second press does not move the caret. Prose wraps long lines, code does not. The header shows the path, the language and “Unsaved” while edits are not on disk. **Saving:** Settings → Items → Text file → Saving has **Save automatically**, on by default. On: edits are saved 600 ms after the last keystroke, on ⌘S, on switching to Preview, when the window loses focus and when the item closes. Off: only ⌘S saves. A save while the item is open replaces the file only while it still has the content the editor read; the file's mode and a symbolic link are kept, and a file with Windows line endings keeps them. **Outside changes:** while open, the item checks the file when it becomes active, when the window gets focus and every two seconds. Without unsaved edits the text is replaced quietly, keeping the scroll position; with unsaved edits a quiet bar reads “Changed on disk” or “Deleted on disk” with **Reload** and **Keep mine**; undoing the edits closes the bar and shows the file as it is on disk. **Closing with unsaved edits:** closing means Esc or the close button, opening another item in its place, travelling to the other map layer and quitting the app. With Save automatically on, closing saves the edits, over a change on disk too: an open “Changed on disk” or “Deleted on disk” bar is answered as Keep mine, and a deleted file is written again. Edits typed while that save runs are saved by it too. When that save does not reach the disk the item stays open and a bar asks “Not saved: <reason>. Really close?”. A save that has not finished after five seconds counts as not saved, with the reason “the save has not finished”, so a disk that does not answer cannot keep the item or a quit from closing. With Save automatically off, closing with unsaved edits asks “Unsaved, really close?”. Both bars offer **Cancel** (also Esc; the item stays open), **Close without saving** (the edits are dropped for what the disk holds) and **Save and close** (the default; it writes over a change on disk and keeps the bar with the reason when the save fails or has not finished after five seconds). While the chosen answer runs the three buttons are off and Esc does nothing, so the answer given stands. Close without saving waits at most five seconds for the disk too, and then closes the item. Quit asks after its own warning and before any session stops; a hidden window is shown when an item in it asks or is still saving, and Cancel keeps the app open. An item that is open but not shown cannot ask: at Quit it saves when Save automatically is on, waits at most five seconds for that save and then agrees. An item that is closed without being asked, because it was archived or deleted or its File was changed while it had unsaved edits, saves when Save automatically is on; edits that this save could not write, and edits with the setting off, are kept in memory for that item and path, are back in the editor the next time it is opened, and are lost when the app quits. Edits not yet saved when the item's File is changed to another path are written to neither file. **Missing and refused files:** a path with no file shows “File missing” with **Create file**, and nothing is created before that. A file over 2 MB, a file that is not UTF-8 text, a folder and a file the service may not read are refused with the reason, and are never written. A file that is read-only on disk opens and shows “Not saved: No permission to write the file” on the first save; it is not replaced. **Reveal in Finder** in the header shows the file selected in the system file manager; it is not offered for a missing file. **Map sizes:** Small (default) shows the file name, Medium the name and the path, Large the name and the start of the file (at most 60 lines and 6,000 characters): Markdown rendered, code in its colours, fading out at the card's end. The large card follows the file within five seconds and is not interactive; a click opens the item. File content is on the map only at this size. **Escape** closes the editor's completion list or search panel before it closes the item. The editor's fold marks, folded-code mark and search close button are pixel glyphs, and completions carry no icons. **Agents** get the path and the file's state as context, never the text, and read the file at its path or through the item's `read`, `excerpt` and `stat` actions; `write` is for the open item only. The service saves no result of `read` or `excerpt` and no context that holds text of the file. |
 | RES-13 | Video | A pasted or dropped video file (.mp4, .mov, .m4v, .webm), including one copied in the file manager, or a YouTube link becomes a Video item that plays inside its view: a file from the app's own route, which serves only files a Video item names, and YouTube through its privacy-enhanced embed. **Play in background** keeps one video playing after its item closes; a second one stops the first. The same YouTube video at another start time is another Video. **Notes:** a Notes button in the header opens a panel beside the player, closed by default and remembered per item. The draft saves into the item's data as the person types (at most 10,000 characters, enforced by the item's data check). **Add time** puts the player's current time as `[mm:ss]` at the cursor, for files and YouTube alike; the panel lists the lines holding a stamp, and clicking one moves the player there. **Send to agent ▸** shows when an agent is linked to the video, with a picker when there are several, and is enabled only while the chosen agent is ready for a new prompt; a busy one is refused with “Wait until the agent is ready for a new prompt.” The notes go as one prompt, typed line plus pasted video title, link or file path and the notes verbatim, journaled per request so a lost response never sends twice, like a PR comment's Fix with agent (RES-01). Only the notes the panel shows go: if they changed since (an agent edited them), the send is refused with “The notes changed. Check them and send again.” The request is saved in the item before it goes, so sending the same notes to the same agent again, after a reload or from another view, reuses it until the send is confirmed. Closing the item or quitting first saves the draft; if that fails the view stays open and says so. A second send to an agent while one is on its way is refused. Only the person sends notes; agents never can. After sending, the notes stay greyed with “Sent to &lt;agent&gt; · &lt;time&gt;” and a Clear button; editing them makes them a draft again. |
 
@@ -5444,15 +5992,22 @@ covers (same run, attempt and commit), the service triggers a validation exactly
 **Validate** in one click would: the rollout's own validation agent — its idle hidden
 validation agent asked again, else a new one started hidden (Validate in one click,
 Retiring hidden validation agents) — never an agent connected to the rollout, so the
-agent a person is working with is left alone. Only while Claude cannot start a session
-here (not installed, not signed in, the starter unavailable) does a ready connected
-agent take the request instead, preferring one connected through this PR, and the
+agent a person is working with is left alone. Only while the validation agent provider
+(VALIDATION-AGENT) cannot start a session here (not installed, not signed in, the starter unavailable) does another ready
+agent take the request instead: first the rollout's own idle hidden validation agent on whichever provider it runs
+(asked in the lead wording, as one click asks it), then a ready connected agent, preferring, at a stage, the agent of
+the attempt's last validation, then one connected through this PR, and the
 direct connection is then added like a manual trigger; with none ready either, the
 service tries again on each of its reconcile ticks until the run completes, then gives
 up for that attempt. While **Auto deploy** is armed on a PR, Auto validate leaves the
-rollouts that PR discovered to it: Auto deploy asks for its own validation at each step
+rollouts that auto deploy follows to it: Auto deploy asks for its own validation at each step
 it waits on, so asking here too would validate every stage twice (another PR with Auto
-validate on, and no armed Auto deploy, still counts). One automatic validation per attempt (per phase for a gated run, see Validations per phase), journaled like a user
+validate on, and no armed Auto deploy, still counts). It follows every rollout the PR's merge
+discovered, or only those a takeover named (From here); a rollout of the PR it does not follow
+is validated by Auto validate as if no Auto deploy were armed, and its approval is held the same
+way. A rollout that joins the auto deploy later takes over the validations of its attempt that
+already passed, and one still running when it covers every job not yet covered; otherwise it
+asks again. One automatic validation per attempt (per phase for a gated run, see Validations per phase), journaled like a user
 trigger, and listed as “automatic” in the rollout's validations. Unchecking stops
 future automatic triggers and cancels nothing running.
 An agent triggers only under MCP-ACT-01; the checkbox is the person's standing
@@ -5507,8 +6062,61 @@ person sets the speed, through this dropdown and the Auto deploy settings window
 `speed` of `github.rollout.autoDeploy` is human-only and refused to any caller but the window.
 Agents may read `autoValidate` and `validationSpeed`, but a batch from any actor other than the person
 (an agent, a provider or a service acting by itself) that changes either on a pull request is refused
-with “Only the person sets Auto validate and the validation speed of a pull request, in its view. You
-may read them.”; an update that leaves both as they are lands.
+with “Only the person sets Auto validate, the validation speed and what every validation is told of a
+pull request. You may read them.”; an update that leaves them as they are lands.
+
+**VALIDATION-INSTRUCTIONS — What every validation is told.** The Auto deploy settings window has,
+under Speed, in both forms (Start auto deploy and Auto deploy settings… while armed), a multi-line
+field **Tell every validation** with the hint “Added to every validation of this pull request's
+rollouts as information from you. It never changes what counts as a pass.” and, from 1,800
+characters on, a count (“1,850 / 2,000”). The pull request stores the text as
+`validationInstructions` beside `validationSpeed`: plain text, at most 2,000 characters, absent for
+none. One cleaning applies when it is saved and again whenever it is read to be sent or shown (the
+window, every prompt, the tag's tooltip): CR LF, CR, U+0085, U+2028 and U+2029 become a newline,
+every other control character (C0, DEL and C1) except tab is removed, and the text is trimmed; on
+reading it is also clipped to 2,000 characters, so a value written another way, a restored backup or
+older data never sends more or other than this rule allows. Like the speed it is
+`settingsData` of the type, never part of its identity, so saving it never remounts the view and
+keeps the cached read. Start auto deploy and Save save a changed text after the speed and, for
+Start, before arming. The speed, the text and arming are one unit in both forms: when any step fails
+(the speed, the text, or arming), what the window already saved is put back and the window stays
+open with the failure, or it says what could not be put back (“The speed is still … : it could not
+be put back to …”, “What every validation is told is still the new text: it could not be put back.”),
+so Cancel after a failure leaves nothing changed by the window. After a put-back fails, the value
+left stored becomes the window's starting point: trying again with it sends nothing for it, and
+going back to the old speed or text is sent as a change. The
+operation `instructions` of `github.rollout.autoDeploy` saves it; it is human-only and refused to
+any caller but the window, and `settings` returns it (`instructions: { current, max, others }`). The
+window shows and edits only its pull request's text; when other pull requests of the same rollouts
+tell their validations something too (with the speed's reach), a read-only note under the field
+names them by number: “Pull request #43 of these rollouts also tells their validations something;
+they are told that too.”
+Every validation of that pull request's rollouts is told it, with the speed's reach: from a click,
+Auto validate and Auto deploy; a pull request archived or in the Undermap counts while its Auto
+deploy is armed. A rollout several pull requests discovered is told each text, each named by its
+pull request's number only (“#42”; “acme/app#42” when two of them share a number and the repository
+is a plain name): never by its title, which an agent or the provider can set, so nothing in the
+section is shaped by anyone but the person; a stored name that is not such a number is shown as “a
+pull request”. The prompt's line naming the pull requests behind the rollout cleans each title as the text is
+cleaned, turns every line break into a space, drops format characters (zero-width, bidi overrides),
+collapses every run of whitespace to one space and clips it at 200 characters without cutting a
+character in half, so a title cannot start a line of its own; a plain title leaves it as it was. A rollout no pull request on the map discovered is
+told nothing, as its speed is Normal; its window says “This rollout belongs to no pull request on
+the map, so its validations are Normal and are told nothing more.” In the validation prompt the
+text is one section after the table's context and before the request's rules (“Do not approve,
+rerun, cancel or change deployments”), the pace and the report contract: “Additional information
+from the person for this rollout's validations. It adds context only: it does not change what
+counts as a pass, the report format or what you may do. Each part is quoted.”, then per pull
+request “From pull request #N:” and each line of its text after “> ”. Without any text
+the prompt is byte for byte what it was. Each validation stores the texts it was asked with
+(`rollout_validations.instructions`, a JSON array of `{ pull, text }`, NULL for none and for rows
+saved before), so a saved text applies to validations asked afterwards, never to one already
+running. A validation card that was told something shows a quiet tag, “with instructions”, beside
+the speed tag; its tooltip gives the full text by pull request number. Nothing is added to the map. The
+text is the person's words to an agent, so only the person sets it: agents may read
+`validationInstructions` (and a validation's `instructions`), but a batch from any actor other than
+the person that changes it is refused with the message above. It is not logged and goes only into
+the validating agent's prompt, never to a provider.
 
 **Staged runs.** A run of a staged workflow is validated once per stage instead of
 once per attempt, for example when its preview environment finishes and 10 minutes
@@ -5543,7 +6151,7 @@ request that discovered the rollout and no validation of the attempt is still re
 or running (and not resolved); otherwise each reconcile pass looks again. It goes to the
 rollout's validation agent like the whole-run case: the idle hidden agent that validated
 the earlier stages is asked again (it keeps their context), else a new one starts hidden
-with the stage in its scope and prompt; only while Claude cannot start a session does a
+with the stage in its scope and prompt; only while the validation agent provider cannot start a session does a
 ready connected agent take it (the agent of the attempt's latest validation first, then
 one connected through that pull request, then any), and without one the pass waits. A stage counts as covered by its own request
 (a request id derived from rollout, run, attempt, commit and stage, so it is sent once
@@ -5575,12 +6183,17 @@ account complete locally. Show its label in the default compact
 240×48 bubble; very small/zoomed-out forms retain a colored status icon. Map items
 refresh in the background about once a minute, including unopened items, with
 account cooldown and archive handling. Retain known state with an Updates paused
-cue when reads fail. Opening or dismissing a status menu only reads; selecting a
-new state explicitly updates Linear. Mark the current choice and prevent duplicate
+cue when reads fail. Opening or dismissing a status menu makes no request: the issue
+read brings its team's statuses, and the menu is built from the saved read
+(ACTION-BEST-EFFORT); selecting a new state explicitly updates Linear. Mark the current choice and prevent duplicate
 submission while pending. Menus support keyboard navigation, Escape and outside
 click dismissal. Use confirmed provider responses to update aliases and cache;
-preserve title identity, position, connections and local task state. Reject stale
-choices, another account/team/item, and archived issues before writing. A timeout
+preserve title identity, position, connections and local task state. Reject a choice
+for another item, and an archived issue in the saved read, before writing; the write is
+the first request, so a status set elsewhere since the last read is replaced and Linear
+refuses a status of another team. The write goes to the issue's id: an item still known only by
+its identifier takes the id its menu read (from the saved read, or from the one read of a
+never-read item), and only a write without one reads the issue first to learn it. A timeout
 or lost confirmation must report uncertainty and must not automatically repeat a
 write after reconnect/restart. The same actions are available through generic
 plugin/MCP dispatch. Read-only credentials remain usable for viewing; updates
@@ -5672,10 +6285,10 @@ visibly mark it stale, and honor rate-limit backoff. Ordinary tests use fixtures
 no remote write is needed for polling.
 
 **PR-MERGE — Merge from the menu and the full view.** Right-click Merge and the
-full view's Merge button share one two-step confirmation: the options action reads
-one fixed GraphQL query (PR node ID, state, draft, head OID, base branch,
-`mergeStateStatus`, merge-queue flags and the repository's allowed/default methods)
-and shows a prompt naming the PR number, title, base branch and short head SHA
+full view's Merge button share one two-step confirmation: the options come from the saved
+read (ACTION-BEST-EFFORT), which carries the PR node ID, state, draft, head OID, base branch,
+`mergeStateStatus`, merge-queue flags and the repository's allowed/default methods,
+and show a prompt naming the PR number, title, base branch and short head SHA
 with the choices. Merging is **best effort**: GitHub decides, so the
 prompt warns rather than refuses when GitHub reports the PR closed, a draft, already
 queued, conflicting (“GitHub reports merge conflicts.”), blocked (“Required reviews or
@@ -5694,10 +6307,10 @@ content or once merged. The full view's Merge entry sits in the Actions menu.
 **The full view merges in one click**: Merge reads the options and applies
 the first one at once, without a menu: the viewer's default method, or Add to merge
 queue on a queued base branch. Only a blocked-by warning (BLOCK-01) still opens the
-menu, where Cancel is first with focus and picking a “… anyway” method merges. In the map
+menu, where **Don’t merge** is first with focus and picking a “… anyway” method merges. In the map
 context menu the question (“Merge #42 … into main at aaaaaaa?”) is the confirmation and
-picking a method under it merges; Escape or Cancel backs out without a request. The rollout Approve submenu keeps
-its second step: Cancel first, and a picked choice expands into “…? This can’t be
+picking a method under it merges; Escape or **Don’t merge** backs out without a request. The rollout Approve submenu keeps
+its second step: **Don’t approve** first, and a picked choice expands into “…? This can’t be
 undone from here.” with **Back** and **Confirm** while the other choices are disabled.
 Confirming sends, without re-reading, exactly one fixed
 `mergePullRequest` (with the PR node ID and the `expectedHeadOid` the options were
@@ -5706,15 +6319,12 @@ retried. GraphQL errors become a bounded, sanitized decline (“GitHub declined 
 merge: …”); interrupted or
 unconfirmed replies are outcome-unknown (“Check the PR before trying again.”). Success
 returns the refreshed snapshot (Merged or Queued). **Saved choices:** the Merge, Change
-state and Show/Ship options are saved per pull request item (not per repository: the
-prompt, the head SHA and node ID they carry back and the blockers belong to that PR).
-A menu opened again shows the saved choices at once, with blocker warnings applied
-as of now, and reads GitHub again in the background; when that read differs the
-entries are replaced in place (a confirmation in progress goes back to the list only
-if the entries changed), and a failed read keeps the saved ones. A choice may
-therefore be outdated: GitHub then declines it, as above. Any write on the item
-(merge, state change, Show/Ship, whether it succeeds, fails or stays unconfirmed)
-forgets its saved choices first, so the next menu reads GitHub before showing them. In the full view, a failure to load or apply Merge,
+state and Show/Ship menus are built from the pull request item's saved read (ACTION-BEST-EFFORT):
+each read of an open pull request carries the merge facts in its one merge-queue query, and the
+REST read carries the node id a closed one needs to reopen. Blocker warnings apply as of now. A
+menu opened again shows the latest read; no request is made to open it. A choice may therefore be
+outdated: GitHub then declines it, as above. Merging a closed, unmerged pull request reads its
+merge options once, since its reads do not carry them. In the full view, a failure to load or apply Merge,
 Show/Ship or a state change (including GitHub's decline) appears in the view's notice
 and stays through background reads until the next such action or Refresh. The PR transport allows only
 those GraphQL documents with validated variables; no other write becomes reachable.
@@ -5758,9 +6368,9 @@ GitHub pull request → Title tags → Show/Ship, off for new installs (installs
 used it before the setting keep it on). While off, the menu group, the view button
 and the actions are absent. Following the Ship/Show/Ask convention, right-click Show/Ship and the full view's Show/Ship button (next to
 Merge; it reads Ship or Show when the title is tagged) share one choice menu. The
-options action reads the PR over REST and prompts with the current title; each
-choice shows the title it produces. An untagged title offers [show] and [ship]
-(the view menu adds Cancel); a tagged one marks its tag as current and offers the other and
+options come from the PR's saved read (ACTION-BEST-EFFORT) and prompt with its title; each
+choice shows the title it produces. An untagged title offers [show] and [ship];
+a tagged one marks its tag as current and offers the other and
 Remove tag. Tags are recognised case-insensitively at the start of the title, and
 tolerated at the end; any change removes every leading/trailing tag and writes the
 new one as a `[show] `/`[ship] ` prefix, so tags never stack. Choosing the current tag
@@ -5799,7 +6409,8 @@ Arming an armed pull request keeps the running one. While armed the menu instead
 sent is not undone.”) and **Auto deploy settings…**, which opens the same window titled Auto
 deploy settings with the catch-up that was chosen shown read-only, the Speed changeable,
 and Cancel and **Save**. The window's Speed is the pull request's `validationSpeed`, the same
-value as the header's dropdown. A saved speed applies to validations asked afterwards, never
+value as the header's dropdown; under it, **Tell every validation** is the pull request's
+`validationInstructions` (VALIDATION-INSTRUCTIONS), saved with the speed and put back with it. A saved speed applies to validations asked afterwards, never
 to one that is running. The window reads `settings` (allowed to agents, like `status`); the
 operation that saves the speed, `speed`, is the person's only (VALIDATION-SPEED).
 
@@ -5888,7 +6499,14 @@ Each write is sent exactly once and never retried: its request id is derived fro
 record and the step, the record is saved as `sending` before it goes out, and its outcome
 is read from the job journal. After a restart a `sending` write the journal confirms
 counts as sent, one the journal never recorded was never sent and is decided again, and
-anything else (interrupted, outcome unknown) halts. A validation request whose reply was
+anything else (interrupted, outcome unknown) halts. Before an approval whose outcome is
+unknown halts, its rollout is read once more, fresh from GitHub, and judged as the rollout
+view judges an unconfirmed approval: when the gates it approved no longer wait on that run
+attempt and the run goes on (it did not end without success, and none of its jobs failed,
+was cancelled or had its gate rejected), the approval counts as sent and auto deploy goes on;
+a gate still waiting, a gate gone because the run ended or a job failed, another run or
+attempt, or a read that fails halts as before. The approval is never sent again
+either way. A validation request whose reply was
 lost is asked again with the same journaled request, which never sends twice. A findings
 send left `sending` counts as sent when the send journal (`review_sends`) has its id, and is sent
 again under the same id when it does not, which the findings path delivers at most once.
@@ -5935,7 +6553,11 @@ another approver) is reported in its own status, so **Auto deploy** takes the pl
 cue there. In every other state (Ongoing, Queued, Failed, Passed …) the state cue stays and
 **Auto deploy** takes the place of the jobs summary, the cue that yields because the phase pips
 already show how far the rollout is; a verdict that needs you, a validation under way or the running
-jobs keep the third place, so Failed, Concerns and validation failures read as before. Halted,
+jobs keep the third place, so Failed, Concerns and validation failures read as before: on its own
+line under the hairline, with the state and **Auto deploy** on the line above. A rollout auto
+deploy is done with (its run completed with success, each of its checks passed and no gate
+remains) drops the cue while the record stays armed for the pull request's other rollouts: its
+card reads **Passed** with its jobs summary, as without auto deploy. Halted,
 stopped, done or no record: the cards are as without auto deploy. Arming, Stop and a halt or done
 repaint the cards at once from the saved read, without waiting for the next provider poll. The
 open rollout view keeps its own status chip (**Waiting approval**, which still jumps to the gate)
@@ -5962,8 +6584,8 @@ with each verdict noted when first seen final, the halt), all optional fields of
 `version: 1` record, and `status` returns it as `events` for pull requests and rollouts alike,
 so agents read the same list. The rollout view's timeline shows the same actions as auto
 deploy entries (auto glyph, blue wash), the pull request's before the rollout's own. A rollout the record follows shows the phase track (below) under its frame
-bar. Auto validate (below) is unchanged and may validate the same rollout; auto deploy
-follows its own requests. Live GitHub writes and real agent sessions under auto deploy
+bar. Auto validate (below) leaves the rollouts the record follows to it and still validates
+the pull request's other rollouts; auto deploy follows its own requests. Live GitHub writes and real agent sessions under auto deploy
 require human supervision; tests use fixtures only.
 
 **From here.** A rollout that is already running can be handed to auto deploy: the rollout
@@ -6158,15 +6780,14 @@ only.
 
 **PR-STATE — Close, reopen and toggle draft.** Right-click **Change state** and the
 full view's state buttons share one choice menu (`pr.state.options` →
-`pr.state`). The options read the same fixed GraphQL merge-options query (node ID,
+`pr.state`). The options come from the saved read (ACTION-BEST-EFFORT: node ID,
 state, draft) and prompt “Change #42 “…” on GitHub?”: an open PR offers **Convert
 to draft** and **Close pull request…**, a draft **Mark ready for review** and
 **Close pull request…**, a closed (unmerged) PR **Reopen pull request**; merged PRs
 are refused (“Merged pull requests can’t be closed, reopened or converted to a
 draft.”). Draft/ready and reopen apply when picked. Close asks again in place:
 “Close #42 “…”? You can reopen it later.” with an optional **Comment (optional)**
-field (focused, up to 60,000 characters), Back (Cancel when opened from its own
-button) and **Close pull request**. The view shows **Convert to draft** or **Ready
+field (focused, up to 60,000 characters), **Keep open** and **Close pull request**. The view shows **Convert to draft** or **Ready
 for review** and **Close…** or **Reopen** after Merge, each opening that menu narrowed
 to its one transition (Close… opens straight into the confirmation); merged PRs
 show neither. The buttons follow the PR's saved state and stay clickable while it is
@@ -6186,6 +6807,40 @@ pull request.” Errors show in the view's banner or the map's error toast; succ
 returns the refreshed snapshot. The PR transport accepts only those PATCH bodies
 and mutations. `pr.state` is `actsForPerson`: agents may always read the options over MCP, and
 apply them only under MCP-ACT-01.
+
+**ACTION-BEST-EFFORT — An action is sent, not checked first.** Every choice an item offers
+for its provider (right-click menus and the same menus in the open view, for every type that
+has one and any later type) follows one rule: ACT shows what it already knows, sends what
+the person picked, and lets the provider decide.
+- **The menu opens from the saved read.** A type builds its choices from the item's saved
+  snapshot, with no request and no loading line. The read that fills the snapshot also
+  brings what the choices need (a pull request's node id, merge methods and queue; a Linear
+  team's statuses; a rollout's run, attempt and waiting gates; an alert's escalation
+  counters). Only an item that was never read, or whose saved read is older than this rule and
+  lacks those parts, asks the provider once, under its loading line.
+- **The write is the first request.** Picking a choice sends one write, without reading the
+  item before it, and never a second time. What the person saw travels with it wherever the
+  provider can compare it: the head commit of a merge, the run id of an approval or a
+  cancellation, the counters of an escalation. A provider that cannot compare takes the last
+  change: a status or a title set elsewhere since the last read is replaced.
+- **The expected result shows at once**, marked as confirming, and is taken back with the
+  provider's own reason when it refuses (PR-OPTIMISTIC). An action whose result cannot be
+  foreseen, such as Escalate, shows nothing until the answer.
+- **An irreversible action still asks.** The question names what will happen, and the way out
+  says what stays: **Keep running**, **Keep open**, **Don’t merge**, **Don’t approve**. No menu
+  offers a bare “Cancel” beside an action, since it reads as one.
+- **Stale is allowed.** A choice the provider would refuse by now may still be offered; its
+  refusal is the answer. A refusal also tells that the saved read is behind: until the item
+  is read again, its menus ask the provider once each, as for an item never read. ACT itself
+  refuses only what its own saved read rules out for good, such as merging a merged pull request.
+- Reads an agent asks for over MCP, and engines that act alone (Auto deploy, the review loop),
+  keep reading fresh before they decide: nobody is looking at the result. Engines decide on the
+  provider's last read, never on an expected result still being confirmed. A write answers every
+  caller but the window's own menus and views with the provider's confirmed result, its refusal,
+  or that the outcome is unknown; an agent or a box can neither ask for the expected result nor
+  for a menu from the saved read.
+A type's test proves the rule: with a saved read, opening each menu makes no request, and
+picking makes the write its first one.
 
 **PR-OPTIMISTIC — The expected result at once.** Merge, Add to merge
 queue, Show/Ship and every state change (ready, draft, close, reopen) show their
@@ -6218,6 +6873,10 @@ The workspace service applies it generically, with no PR branch in graph or MCP 
   merge: …”, or “…: the next read from GitHub doesn’t show it.”
 - An outcome-unknown write, or a successful one whose refresh cannot tell yet, keeps
   the mark; every 15-second poll tick then refreshes the item until a read settles it.
+  A write GitHub confirmed whose refresh fails is successful, not outcome-unknown: its
+  job records the read's error code (`refreshFailed`) and it keeps the mark the same way.
+  The same holds for a reply, a branch update and an issue's state change, which show no
+  expected result: the item keeps its last read and the next poll tick reads it again.
 - Pending changes are saved with the item. After a restart the change shows as still
   confirming (never a bare Merged) and the first poll settles it; the write is never
   sent again. A change no read can settle within 30 minutes is taken back with “Merge
@@ -6405,7 +7064,8 @@ the report marker differs from a requested review: a green job without a report 
 still not completion. A run that a `/review` request tracks is never adopted a second
 time, and no report is adopted while a request on that pull request is still looking
 for its run. A pull request has one adopted item: a newer report replaces the older
-one in that item, stops the older watch and raises “Workflow review ready” again.
+one in that item, stops the older watch and raises “Workflow review ready” again (under
+Earlier instead while **Keep automatic reviews out of Needs me** is on, SETTINGS-AUTO-REVIEW).
 The newest report not yet dealt with is asked about first; when its run is not a
 review of this pull request, the next older one is, and once one is shown or already
 followed by a request, every older report is dealt with too. A report posted before
@@ -6474,6 +7134,14 @@ name other children of its group in `runs`: a pick then starts each of them as i
 had been picked, each with its own toast and Open action, for one item or once per
 selected item. A pull request's **Trigger review** offers **Claude + Codex** this way
 (`runs: ['review.claude', 'review.codex']`), between Codex and /review.
+
+### Checkly On-call
+
+The built-in item family `checkly-oncall` (my on call shift, the alerts that page me,
+open incidents, acting on an alert, and an agent that investigates each alert) is
+specified on its own page: [checkly-oncall.md](checkly-oncall.md). Its rules carry
+the ids `ONCALL-…` and are part of this specification. That page also records which
+of its build slices are live.
 
 ## 7. To-dos
 
@@ -6918,9 +7586,14 @@ release as an info notice in the notice corner, "<name> vX.Y.Z is available", un
 person opens it or closes it; a closed notice stays closed for that version only
 (`view.dismissedUpdates`), a newer tag is offered again. For the app the notice opens
 Settings → General, whose About section shows the running version, the newest release,
-when it was checked or why it could not be, and the update command; a packaged app that
-was not installed from a checkout, such as one downloaded from a GitHub release, offers
-**Download** instead, which opens that release's page; for a pack it opens
+when it was checked or why it could not be, and the update command. A packaged macOS app
+installed by the Homebrew cask (its executable inside `/Applications/Agentic Crafting Table.app`
+and an `agentic-crafting-table` entry in `/opt/homebrew/Caskroom` or `/usr/local/Caskroom`,
+decided by the main process) says “Quit the app and run `brew upgrade --cask
+agentic-crafting-table`” and keeps **Check now**; the app never runs `brew` itself. A
+packaged app that was installed neither from a checkout nor by the cask, such as one
+downloaded from a GitHub release, offers **Download** instead, which opens that release's
+page, and names the releases page while no newer release is known; for a pack it opens
 Settings → Plugins with the pack's source and new tag filled in for the usual review.
 Nothing is downloaded or installed by the check. `npm run update` in a checkout refuses
 while the app runs or tracked files have local changes, fetches tags, checks out the
@@ -6944,9 +7617,21 @@ Cancel leaves nothing running); only after both services have drained it starts
 app relaunches. The script waits until nothing runs from the installed or staged app (2 minutes at
 most), runs `npm run update` with its usual refusals, rebuilds and installs when an earlier run left
 the checkout on the release without installing it, and succeeds only when the installed app carries
-that version; then it opens the app. A failure is written to
+that version; then it opens the app. Every run, once the app has quit and before
+`npm run update`, the script creates and verifies a workspace backup (`docs/workspace-backups.md`) in
+`before-update-<UTC yyyymmdd-hhmmss>` inside the folder that **Backup folder before an update**
+(`updates.backupDirectory`, a full path, shown only in a checkout install) names, or
+`<app data folder>-backups` while it is empty, which About shows; the folder is created if missing. It retries for at most a
+minute while the services or sessions are still stopping. It then keeps the newest three
+`before-update-*` folders there, leaving any other folder alone; a failed removal is only logged.
+A backup or verification that fails stops the run before anything is updated and is reported like
+any other failure. A failure is written to
 `update-failure.json` in the app data folder; Settings → About shows it as an alert until a later check
 succeeds, which deletes the file.
+While an update runs, from either entry, it keeps `release/update-running.json` in the checkout. An app
+opened from that checkout in the meantime says it is updating and quits after a few seconds, and the
+installer waits up to 15 seconds for running processes to leave before it refuses. A mark whose process
+has ended, or older than 30 minutes, is ignored.
 
 **QUALITY-01:** The same validation controls UI, MCP and provider-originated writes.
 Persist before announcing success. No duplicated processes/comments on uncertain
@@ -6961,6 +7646,12 @@ validating installed metadata. Retain the prior build; a completed activation st
 installed. Recovery must also work without a staged build and refuse unfamiliar
 or redirected files instead of guessing which backup to restore.
 An identical verified app must not create another installed copy or rollback build.
+On macOS, `npm run install:local -- --applications` installs the staged build over
+`/Applications/Agentic Crafting Table.app`, where the Homebrew cask installs it, with the same
+guarantees; it also refuses while the app runs from the checkout's installed copy. Its journal,
+private staging copy and rollback builds stay in the checkout's `release/mac-arm64`, never in
+`/Applications`. Linux and Windows refuse the flag. A later `brew upgrade --cask` puts the
+release back over it.
 Compare contents, executable modes and symlink targets rather than version alone.
 Capture that inventory before verifying the staged app and confirm verification
 did not change it. Before activation, compare the private copied bundle with the

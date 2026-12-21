@@ -5,7 +5,7 @@ import { useItemResize } from './item-resize.ts';
 import { itemResizeLimits, resolveMapSize } from '../../../packages/core/item-map-sizes.ts';
 import type { ItemMapSizes } from '../../../packages/core/item-map-sizes.ts';
 import { agentSaid } from '../../../packages/core/last-line.ts';
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { cloneElement, createContext, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Background, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, ViewportPortal, useReactFlow, useViewport } from '@xyflow/react';
 import type { Node, Viewport } from '@xyflow/react';
@@ -26,6 +26,7 @@ import { crackLabel, crackLevel, crackPaths } from './session-cracks.ts';
 import { cardReference } from '../../../src/graph/reference.ts';
 import type { AttentionCounting, AttentionCounts, AttentionTier } from '../../../src/graph/attention.ts';
 import { TierCounts, TierMark } from './ui/tier-mark.tsx';
+import { AttentionPhrases } from './ui/attention-phrases.tsx';
 import { performanceMetrics, observeMapPerformance } from './performance.ts';
 import { createResourcePluginRegistry } from '../../../src/resource-plugins/builtins.ts';
 import { itemFootprint } from '../../../src/graph/footprints.ts';
@@ -49,7 +50,9 @@ import { boxWaitsShown } from '../../../packages/core/settings.ts';
 import type { BoxWait, CloudTurn } from '../../../src/resource-plugins/items/remote-box/card.ts';
 import { leadPose, markLabel } from './grazing.ts';
 import { queuedMarkLabel } from './agent-messages-view.ts';
-import { fitIndicators } from './card-indicators.ts';
+import { flushSync } from 'react-dom';
+import { applyCueFitsWith, cuesBelowCard, fitCueRow, watchCueRow } from './card-indicators.ts';
+import type { CueForm } from './card-indicators.ts';
 import { fitTitle, releaseTitle } from './title-fit.ts';
 import { edgeTypes } from './direct-edge.tsx';
 import { InlineTitle } from './inline-title.tsx';
@@ -66,6 +69,7 @@ import { clampItemViewPosition, clampItemViewSize, expandedItemBounds, filledIte
 import type { ItemViewProfile, ItemViewSizes } from '../../../packages/core/item-views.ts';
 import { splitViewBounds } from './item-view-bounds.ts';
 import { MapWheelGestures, zoomAroundPointer } from './map-wheel.ts';
+import { heldKeysViewport, useMapHeldKeys } from './map-held-keys.ts';
 import type { ItemViewBounds, ViewPlace, ViewSize } from './item-view-bounds.ts';
 import { useMapObstacles } from './use-map-obstacles.ts';
 import { BiomeGround, NeighborhoodField } from './neighborhood-field.tsx';
@@ -83,6 +87,7 @@ import type { MapCorner } from '../../../packages/core/settings.ts';
 import type { AtlasItemEntry, AtlasProjectEntry } from './atlas.tsx';
 import { needsMeIds } from '../../../src/graph/atlas.ts';
 import { matchWorkspaceShortcut, OPEN_ALONGSIDE, shortcutKey, shortcutsPaused, useWorkspaceShortcuts } from './shortcuts.ts';
+import { holdEscape } from './held-escape.ts';
 import { DEFAULT_MAP_DASHBOARDS, dashboardArea, dashboardLayout, dashboardPreview, dashboardsShown, projectDashboard } from '../../../src/graph/project-dashboard.ts';
 import type { DashboardLayout, DashboardTodo, MapDashboards, ProjectDashboard } from '../../../src/graph/project-dashboard.ts';
 import type { ScreenRect } from '../../../src/graph/label-placement.ts';
@@ -300,7 +305,7 @@ type MapCount = { tone: string; count: number };
 const dataAt = (path: string, data: Record<string, unknown>) => path.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], data);
 /** Paper tiles keep their size at mid zoom and become a paper square only when far. */
 const PAPER_FAR_ZOOM = .35;
-type HeaderData = { needsMe: number; working: number; muted?: true } & Pick<AttentionCounts, AttentionTier>;
+type HeaderData = { needsMe: number; working: number; muted?: true } & Pick<AttentionCounts, AttentionTier | 'outcomes'>;
 /** The quiet mark of an agent that runs on a box, beside its type or title (BOX-MAP-01). */
 /** The clouds of every box agent on the map, on one layer under every card, so a cloud that reaches a neighbour slips under
  * it; drawn from each card's cached cells, so a pan or a drag only moves them. Decoration only: it takes no pointer. */
@@ -399,9 +404,11 @@ function CardFace({ data }: { data: CardData }) {
   const cueIcons = compact || data.height < 48 || data.height < 65 && !(item.indicators?.length ? item.indicators.some(cue => cue.showLabel) : true);
   const ticket = !expanded && !cueIcons && !data.editableTitle && data.paper === undefined ? cardReference(item.title, item.indicators?.length ? data.reference : undefined) : undefined;
   // A card that needs me says why in words on its second line, with how long as text; small cards and icons keep the shape alone.
-  const reason = need && !compact && !expanded ? <span className="card-reason" data-tier={need.tier}>{need.details[0]}{age && <span className="card-age"> · {age}</span>}</span> : undefined;
+  const reason = need && !compact && !expanded ? <span className="card-reason" data-tier={need.tier} data-outcome={need.outcomes[0]}>{need.details[0]}{age && <span className="card-age"> · {age}</span>}</span> : undefined;
+  /** The reason heads the summary only where the cue row does not carry it. */
+  const summaryReason = item.indicators?.length ? undefined : reason;
   // The tier shape in the corner slot; its name says the tier and the reason, so neither rests on colour or shape alone.
-  const mark = need && !expanded && <span className="attention-indicator" data-tier={need.tier} role="img" aria-label={attentionLabel(need.tier, need.detail)} title={attentionLabel(need.tier, need.detail)} style={{ width: data.attentionSize, height: data.attentionSize }}><TierMark tier={need.tier} /></span>;
+  const mark = need && !expanded && <span className="attention-indicator" data-tier={need.tier} role="img" aria-label={attentionLabel(need.tier, need.detail)} title={attentionLabel(need.tier, need.detail)} style={{ width: data.attentionSize, height: data.attentionSize }}><TierMark tier={need.tier} outcome={need.outcome} /></span>;
   // A card with two or more summary lines quotes its agent's recap, or the line it ended the turn on, in place of the summary.
   const said = data.mapSize && data.mapSize.summaryLines >= 2 ? agentSaid(item) : undefined, line = data.status || said || item.summary;
   const cue = item.indicators?.[0], badge = data.far && compact && !expanded && (cue ?? (working ? { id: 'working', label: 'Working', icon: 'working', tone: 'mint' } : undefined));
@@ -431,8 +438,9 @@ function CardFace({ data }: { data: CardData }) {
   const paper = data.paper !== undefined && !expanded, paperColor = paper ? paperPaint(data.paper) : undefined;
   return <><article ref={surface} className={`map-card tone-${data.tone} ${paper ? 'paper-card' : ''} ${working ? 'working-card' : ''} ${data.tiny && !expanded ? 'tiny-card' : ''} ${data.showFullTitle ? 'full-title-card' : ''} ${data.mapSize && data.mapSize.height > 48 ? 'map-profile-card' : ''} ${expanded ? 'expanded' : ''} ${item.completedAt && !expanded ? 'done-card' : ''} ${compact ? 'compact' : data.height < 65 ? 'small-card' : ''}`}
     role={data.viewSurface ? "region" : undefined} aria-label={paper ? `${data.typeName}: ${item.title}` : `${item.title}${quiet ? `, ${quiet.toLowerCase()}` : ''}${data.badges?.length ? `, badges ${data.badges.map(entry => entry.text).join(', ')}` : ''}`} title={marked && markTitle !== 'Working' ? markTitle : quiet} data-paper={paper ? data.paper : undefined} data-paper-tone={paperColor?.dark ? 'dark' : undefined} data-writer={paper && data.paperWriter ? 'agent' : undefined} data-item-id={data.viewSurface ? undefined : item.id} data-expanded-item-id={data.viewSurface ? item.id : undefined} data-view-open={data.viewOpen || undefined} data-world-x={item.position.x} data-world-y={item.position.y}
-    data-tight-title={data.height < 60 || undefined} data-preview="false" data-resizing={data.resizing} data-dragging={data.dragging} data-completed={Boolean(item.completedAt)} data-map-size={data.mapSize?.size} data-blocked={data.blocked ? true : undefined} data-link-end={data.linkEnd || undefined} data-selected={data.selected || undefined} data-tier={need && !expanded ? need.tier : undefined} data-session-lost={sessionLost(item) || undefined} data-cracks={cracks || undefined} data-takeover={need && compact && !expanded && data.takeover || undefined}
+    data-tight-title={data.height < 60 || undefined} data-preview="false" data-resizing={data.resizing} data-dragging={data.dragging} data-completed={Boolean(item.completedAt)} data-map-size={data.mapSize?.size} data-blocked={data.blocked ? true : undefined} data-link-end={data.linkEnd || undefined} data-selected={data.selected || undefined} data-tier={need && !expanded ? need.tier : undefined} data-outcome={need && !expanded ? need.outcome : undefined} data-session-lost={sessionLost(item) || undefined} data-cracks={cracks || undefined} data-takeover={need && compact && !expanded && data.takeover || undefined}
     data-dimmed={data.far && !expanded && !attention && (Boolean(item.completedAt) || cue?.stage === 'done') || undefined}
+    data-fill={item.cardFill && !item.completedAt && !expanded && !paper ? item.cardFill : undefined} data-band={item.cardFill && !item.completedAt && expanded ? item.cardFill : undefined}
     onMouseDown={event => { if (event.button === 1 && (!data.viewSurface || data.needsMe)) event.preventDefault(); }}
     onAuxClick={event => {
       if (event.button !== 1) return;
@@ -447,7 +455,7 @@ function CardFace({ data }: { data: CardData }) {
     {done && !attention && !compact && <span className="done-check" role="img" aria-label="Done" title="Done" style={{ width: data.attentionSize, height: data.attentionSize }}>
       <svg viewBox="0 0 8 8" aria-hidden="true" shapeRendering="crispEdges"><path fill="currentColor" d="M6 1h1v2H6v1H5v1H4v1H3V5H2V4H1V3h1v1h1v1h1V4h1V3h1Z" /></svg></span>}
     {badge ? <span className="status-badge" role="img" style={{ fontSize: data.attentionSize * 1.25 }} data-indicator={badge.id} data-tone={badge.tone} title={badge.label} aria-label={badge.label}><StatusGlyph icon={badge.icon} tone={badge.tone} /></span>
-      : !expanded && (item.indicators?.length || ticket || data.counts || data.queued) ? <CardIndicators cues={item.indicators ?? []} counts={data.counts} queued={data.queued} icons={cueIcons} width={data.width - (data.height < 65 ? 54 : 28)} reference={ticket?.reference} reason={reason} reasonLength={need ? need.details[0].length + (age ? age.length + 3 : 0) : 0} /> : null}
+      : !expanded && (item.indicators?.length || ticket || data.counts || data.queued) ? <CardIndicators cues={item.indicators ?? []} counts={data.counts} queued={data.queued} icons={cueIcons} reference={ticket?.reference} reason={reason} reasonText={need ? `${need.details[0]}${age ? ` · ${age}` : ''}` : undefined} size={data.mapSize?.size} /> : null}
     {paper ? compact ? <span className="paper-fold" aria-hidden="true" /> : <PaperFace title={item.title} text={data.paperText!} width={data.width} height={data.height} grow={data.mapSize?.growLines} mode={data.paperMode!} paper={data.paper!} writer={data.paperWriter ? { name: data.paperWriter, at: data.paperWrittenAt ?? '' } : undefined} expanded={paperOpen} expand={setPaperOpen} onHeight={setPaperHeight}
       actions={{ write: (patch, base) => paperWrite(item.id, patch, base), discard: () => paperDiscard(item.id),
         done: () => { surface.current?.closest<HTMLElement>('.react-flow__node')?.focus({ preventScroll: true }); select(item.id); }, openUrl: url => paperOpenUrl(url) }} />
@@ -464,7 +472,7 @@ function CardFace({ data }: { data: CardData }) {
       {data.onBox && data.cloudMark && data.far && compact && !expanded && <span className="card-box-cloud" role="img" aria-label="Runs on a box" title="Runs on a box"><ItemIcon icon="box-cloud" size={8} /></span>}
       <div className="item-frame-slot" hidden={!expanded} />
       <div className="session-toolbar-slot" hidden={!expanded} />
-      {expanded && data.needsMe && need && <span className="item-needs" data-tier={need.tier} title={attentionLabel(need.tier, need.detail)}><TierMark tier={need.tier} /><b>{attentionTierInfo[need.tier].name}</b><span> · {need.details[0]}</span></span>}
+      {expanded && data.needsMe && need && <span className="item-needs" data-tier={need.tier} title={attentionLabel(need.tier, need.detail)}><TierMark tier={need.tier} outcome={need.outcome} /><b>{attentionTierInfo[need.tier].name}</b><span> · <AttentionPhrases details={need.details.slice(0, 1)} outcomes={need.outcomes} /></span></span>}
       {expanded && <button type="button" className="nodrag item-locate" aria-label="Show on map" title="Show on map" onClick={event => { event.stopPropagation(); reveal(item.id); }}>
         <PixelGlyph name="crosshair" className="" />
       </button>}
@@ -486,7 +494,7 @@ function CardFace({ data }: { data: CardData }) {
     </div>
     {expanded && <FrameGarland />}
     {!compact && !expanded && data.pips && data.mapSize && data.mapSize.summaryLines > 0 && <div className="card-pips" aria-hidden={data.pipsLabel ? undefined : true} aria-label={data.pipsLabel} role={data.pipsLabel ? "img" : undefined}>{data.pips.map((pip, index) => <i key={index} data-tone={pip.tone} data-style={pip.style} />)}{data.pipsLabel && <span className="card-pips-count">{data.pipsLabel}</span>}</div>}
-    {!compact && !expanded && !item.indicators?.length && (!data.mapSize || data.mapSize.summaryLines > 0) && (running || line || reason) && <p className={`card-summary${data.pips ? ' pip-summary' : ''}`} data-said={!data.status && said ? true : undefined} style={data.mapSize ? { WebkitLineClamp: data.mapSize.summaryLines } : undefined}>{reason}{reason && line && <span className="card-reason-gap"> · </span>}{!reason && running && <span className="working-label">Working{line && ' · '}</span>}{line}</p>}
+    {!compact && !expanded && (!item.indicators?.length || data.mapSize?.summaryWithCues && line) && (!data.mapSize || data.mapSize.summaryLines > 0) && (running || line || reason) && <p className={`card-summary${data.pips ? ' pip-summary' : ''}`} data-said={!data.status && said ? true : undefined} style={data.mapSize ? { WebkitLineClamp: data.mapSize.summaryLines } : undefined}>{summaryReason}{summaryReason && line && <span className="card-reason-gap"> · </span>}{!summaryReason && running && <span className="working-label">Working{line && ' · '}</span>}{item.cardFill && !item.completedAt ? <StateLine line={line} /> : line}</p>}
     {!compact && !expanded && data.mapSize?.fieldLines && data.mapFields ? <p className="map-size-fields" style={{ WebkitLineClamp: data.mapSize.fieldLines }}>{data.mapFields}</p> : null}
     {!compact && !expanded && data.mapSize?.nodeView && renderNode ? <div className="card-node-view">{renderNode(item)}</div> : null}
     {data.visited && <div className="card-detail nodrag nopan nowheel" hidden={!expanded}>{renderDetail?.(item, expanded) ?? <p>{item.summary || 'Project context and connected work.'}</p>}</div>}</>}
@@ -519,14 +527,46 @@ function CompletionToggle({ done, toggle, children }: { done: boolean; toggle():
       else if (event.key === 'Enter') event.stopPropagation();
     }}>{children}</button>;
 }
-/** In priority order, when the row runs out of width, count labels shrink to icon plus number and other labels truncate.
- * While the card needs me the row leads with the `reason` in words; the cues follow in whatever form still fits. */
-function CardIndicators({ cues, counts, queued, icons, width, reference, reason, reasonLength = 0 }: { cues: NonNullable<MapItem['indicators']>; counts?: MapCount[]; queued?: { count: number; armed: number }; icons: boolean; width: number; reference?: string; reason?: React.ReactNode; reasonLength?: number }) {
+applyCueFitsWith(flushSync);
+/** The line under the title of a tinted card: its state, the words before the first " · ", stands out. */
+function StateLine({ line }: { line?: string }) {
+  const end = line?.indexOf(' · ') ?? -1;
+  return end > 0 ? <><b className="card-state">{line!.slice(0, end)}</b>{line!.slice(end)}</> : <>{line}</>;
+}
+
+/** In priority order, cues keep their full labels while the row holds them; the rest show a count, leading whole words or the
+ * glyph alone, measured in the row (CARD-CUES). While the card needs me the row leads with the `reason` in words; the cues follow
+ * in whatever form still fits. */
+function CardIndicators({ cues, counts, queued, icons, reference, reason, reasonText = '', size = '' }: { cues: NonNullable<MapItem['indicators']>; counts?: MapCount[]; queued?: { count: number; armed: number }; icons: boolean; reference?: string; reason?: React.ReactNode; /** The reason's words, which change what it leaves the cues. */ reasonText?: string; /** The card's map size, which can hide cues. */ size?: string }) {
   const lead = icons ? undefined : reason, tag = icons ? undefined : reference;
-  // The reference is never shortened: the cue labels give way first.
-  const room = width - (tag ? tag.length * REFERENCE_CHAR + 7 : 0) - (lead ? reasonLength * REASON_CHAR + 7 : 0) - (counts ? countsWidth(counts) + 7 : 0) - (queued ? String(queued.count).length * 6 + 18 : 0);
-  const forms = icons ? undefined : fitIndicators(cues.map(cue => cue.label), Math.max(0, room));
-  return <div className={`item-indicators ${icons ? 'indicator-icons' : 'indicator-labels'}${lead ? ' card-reason-row' : ''}`} aria-label="Item status">{tag && <span className="card-reference">{tag}</span>}{lead}{cues.map((cue, index) => <span key={cue.id} role="img" data-indicator={cue.id} data-tone={cue.tone} data-short={forms?.[index].short ? forms[index].text === cue.label ? 'truncated' : 'count' : undefined} title={cue.label} aria-label={cue.label}>
+  const row = useRef<HTMLDivElement>(null), labels = cues.map(cue => cue.label), key = labels.join('\n');
+  const [fitted, setFitted] = useState<{ key: string; forms: CueForm[]; reasonWords?: string }>();
+  const refit = useRef(() => {});
+  // A change of width or font is the shared observer's: a render for any other reason (zoom, attention size) fits nothing.
+  const otherParts = `${tag ?? ''}\n${lead ? reasonText : ''}\n${counts?.map(entry => entry.count).join() ?? '-'}\n${queued?.count ?? '-'}\n${size}`;
+  refit.current = () => {
+    if (icons || !row.current) return;
+    const started = performance.now(), fit = fitCueRow(row.current, labels, lead ? reasonText : ''), fitKey = `${key}\n${otherParts}`;
+    performanceMetrics.record('map.cue-fit', performance.now() - started);
+    setFitted(previous => previous?.key === fitKey && previous.reasonWords === fit.reasonWords && previous.forms.every((form, index) => form.text === fit.forms[index].text && form.form === fit.forms[index].form) ? previous : { key: fitKey, ...fit });
+  };
+  const [belowCard, setBelowCard] = useState('');
+  const checkRoom = useRef(() => {});
+  checkRoom.current = () => {
+    if (icons || !row.current) return;
+    const started = performance.now(), below = cuesBelowCard(row.current);
+    if (below) performanceMetrics.record('map.cue-room', performance.now() - started);
+    setBelowCard(below?.join('\n') ?? '');
+  };
+  useLayoutEffect(() => refit.current(), [icons, key, otherParts]);
+  useLayoutEffect(() => checkRoom.current(), [icons, fitted]);
+  useLayoutEffect(() => icons || !row.current ? undefined : watchCueRow(row.current, () => refit.current(), () => checkRoom.current()), [icons]);
+  const current = !icons && fitted?.key === `${key}\n${otherParts}` ? fitted : undefined, forms = current?.forms, outOfRoom = belowCard.split('\n');
+  // The whole sentence stays in the tooltip and in what a screen reader reads, whatever width shortens what is drawn.
+  const shownLead = isValidElement<{ title?: string }>(lead) ? current?.reasonWords
+    ? cloneElement(lead, { title: reasonText }, <span aria-hidden="true">{current.reasonWords}</span>, <span className="card-reason-whole">{reasonText}</span>)
+    : cloneElement(lead, { title: reasonText }) : lead;
+  return <div ref={row} className={`item-indicators ${icons ? 'indicator-icons' : 'indicator-labels'}${lead ? ' card-reason-row' : ''}`} aria-label="Item status">{tag && <span className="card-reference">{tag}</span>}{shownLead}{cues.map((cue, index) => <span key={cue.id} role="img" data-indicator={cue.id} data-tone={cue.tone} data-short={forms && forms[index].form !== 'full' ? forms[index].form : undefined} data-below-card={outOfRoom.includes(cue.id) ? true : undefined} title={cue.label} aria-label={cue.label}>
     <ItemIcon icon={cue.icon} size={8} />{forms?.[index].text !== '' && <span>{forms ? forms[index].text : cue.label}</span>}</span>)}{counts && <OpenCounts counts={counts} />}{queued && <QueuedMark queued={queued} />}</div>;
 }
 /** An agent's queued messages: the queue mark and their count, in the pending tone while one is armed (QUEUE-13). */
@@ -534,15 +574,11 @@ function QueuedMark({ queued }: { queued: { count: number; armed: number } }) {
   const label = queuedMarkLabel(queued);
   return <span className="card-agent-messages" role="img" data-armed={queued.armed ? true : undefined} aria-label={label} title={label}><ItemIcon icon="queue" size={8} /><span>{queued.count}</span></span>;
 }
-/** Layout pixels the open counts take in the cue row. */
-const countsWidth = (counts: MapCount[]) => counts.length ? counts.reduce((sum, entry) => sum + String(entry.count).length * 6 + 6, 4) : 16;
 /** One number per severity in its colour; nothing left open reads as a quiet check. */
 function OpenCounts({ counts }: { counts: MapCount[] }) {
   const label = counts.length ? `${counts.map(entry => `${entry.count} ${entry.tone}`).join(', ')} open` : 'Nothing open';
   return <span className="card-counts" role="img" aria-label={label} title={label}>{counts.length ? counts.map(entry => <b key={entry.tone} data-tone={entry.tone}>{entry.count}</b>) : <ItemIcon icon="check" size={8} />}</span>;
 }
-/** Screen pixels a character takes in the cue row: the reason's 10px semibold text, the reference's 10px mono. */
-const REASON_CHAR = 5.8, REFERENCE_CHAR = 6.1;
 /** Line two: the Needs me tiers and working, each a mark, a number and its word; zeros omitted. */
 function ProjectHeader({ header }: { header?: HeaderData }) {
   if (!header || !(header.asking + header.turn + header.finished + header.working)) return null;
@@ -708,6 +744,18 @@ function MapCanvas(props: ProjectMapProps) {
     flow.addEventListener('wheel', wheel, { capture: true, passive: false });
     return () => flow.removeEventListener('wheel', wheel, { capture: true });
   }, [wheelPans, getViewport, setViewport]);
+  // Held map keys save the view once, when they end, not on every frame; they save the view they set, not one an opening item moves to.
+  const heldKeysView = useRef<Viewport>(undefined);
+  useMapHeldKeys(!focus && wheelPans, by => {
+    const next = heldKeysViewport(getViewport(), by, { x: size.width / 2, y: size.height / 2 }, ZOOM_LEVELS);
+    if (!next) return;
+    heldKeysView.current = next; void setViewport(next);
+  }, () => {
+    const view = heldKeysView.current;
+    if (!view) return;
+    props.onViewport?.(view); setSettledView(count => count + 1);
+    setTimeout(() => { if (heldKeysView.current === view) heldKeysView.current = undefined; });
+  });
   const [ownOverview, setOwnOverview] = useState(false);
   // The project column is not shown below (MAP-22), so there is nothing to unfold there.
   const cornerShown = props.mapCorner === 'atlas' || props.layer !== 'below';
@@ -766,6 +814,9 @@ function MapCanvas(props: ProjectMapProps) {
       // Capture phase, so ⌘E also works while a terminal has focus; keys meant for another panel are left alone.
       const inView = event.target === document.body || (event.target as HTMLElement).closest(`[data-expanded-item-id="${CSS.escape(focus ?? '')}"]`);
       if (focus && needsMe.has(focus) && props.onMarkSeen && matchWorkspaceShortcut(event) === 'view.closeSeen' && inView && !shortcutsPaused() && !document.querySelector('[role="menu"]')) { event.preventDefault(); event.stopImmediatePropagation(); props.onMarkSeen(focus); back(); return; }
+      // A terminal keeps plain Escape (it interrupts an agent); Shift+Escape leaves the view and the session running.
+      // A list open beside the terminal does not pause it: declined, the key would reach the agent as an Escape.
+      if (focus && matchWorkspaceShortcut(event) === 'view.close' && inView && (event.target as HTMLElement).closest('.terminal-surface') && !(event.target as HTMLElement).closest('[data-owns-escape]')) { event.preventDefault(); event.stopImmediatePropagation(); holdEscape(); back(); return; }
       if (event.key === 'Escape' && !(event.target as HTMLElement).closest('.terminal-surface,input,textarea,select,[data-owns-escape]') && !document.querySelector('[role="menu"],.inline-editor,.attention-list')) back();
     };
     window.addEventListener('keydown', onKey, true);
@@ -1017,7 +1068,7 @@ function MapCanvas(props: ProjectMapProps) {
   const needsMe = useMemo(() => needsMeIds(props.nodes), [props.nodes]);
   // MAP-32 follows the Needs me number: Finished only when counted, nothing from muted projects or below, where Needs me pauses.
   const waiting = useMemo<WaitingBox[]>(() => props.layer === 'below' ? [] : allBoxes.flatMap(({ item, x, y, width, height }) => {
-    const tier = needsMe.get(item.id);
+    const tier = needsMe.get(item.id)?.tier;
     if (!tier || !item.resourceId || !countsAsNeedsMe(tier, props.attentionCounting) || item.projectId && mutedProjects.has(item.projectId)) return [];
     return [{ id: item.id, resourceId: item.resourceId, x, y, width, height, title: item.title, tier, label: attentionLabel(tier, attentionDetails([item]).details[0]) }];
   }), [allBoxes, needsMe, mutedProjects, props.layer, props.attentionCounting]);
@@ -1107,9 +1158,9 @@ function MapCanvas(props: ProjectMapProps) {
     // Undermap fields are near-black at map scale; the Atlas keeps them dark but legible.
     const tint = props.layer === 'below' ? (color: string) => undermapColor(color, .62) : props.neighborhoodColor ?? ((color: string) => color);
     return settledAtlas.current = {
-      projects: projects.map(project => ({ ...project, title: byId.get(project.id)?.title ?? '', color: tint(projectColor(byId.get(project.id))), working: rollups.get(project.id)?.working ?? 0, needsMe: rollups.get(project.id)?.needsMe ?? 0, asking: rollups.get(project.id)?.asking ?? 0, turn: rollups.get(project.id)?.turn ?? 0, finished: rollups.get(project.id)?.finished ?? 0, ...(mutedProjects.has(project.id) ? { muted: true } : {}) })),
+      projects: projects.map(project => ({ ...project, title: byId.get(project.id)?.title ?? '', color: tint(projectColor(byId.get(project.id))), working: rollups.get(project.id)?.working ?? 0, needsMe: rollups.get(project.id)?.needsMe ?? 0, asking: rollups.get(project.id)?.asking ?? 0, turn: rollups.get(project.id)?.turn ?? 0, finished: rollups.get(project.id)?.finished ?? 0, outcomes: rollups.get(project.id)?.outcomes ?? {}, ...(mutedProjects.has(project.id) ? { muted: true } : {}) })),
       items: allBoxes.filter(box => box.item.resourceId).map(box => ({ id: box.item.id, x: box.x, y: box.y, width: box.width, height: box.height, projectId: box.item.projectId, resourceId: box.item.resourceId,
-        activity: box.item.activity, completedAt: box.item.completedAt, title: box.item.title, reason: attentionDetails([box.item]).details[0] })),
+        activity: box.item.activity, completedAt: box.item.completedAt, title: box.item.title, ...(said => ({ reason: said.details[0], reasonOutcome: said.outcomes[0] }))(attentionDetails([box.item])) })),
     };
   }, [projects, allBoxes, rollups, props.nodes, props.neighborhoodColor, props.layer, drag, itemResize.preview, mutedProjects]);
   // Keyed by project ids, not geometry, so a dragged project keeps its board.
@@ -1588,7 +1639,7 @@ function MapCanvas(props: ProjectMapProps) {
       lastZoom.current = view.zoom;
       setHoveredEdge(undefined);
     },
-    onMoveEnd: (event: unknown, view: Viewport) => { if (!focus || event) props.onViewport?.(view); setSettledView(count => count + 1); },
+    onMoveEnd: (event: unknown, view: Viewport) => { if (heldKeysView.current) return; if (!focus || event) props.onViewport?.(view); setSettledView(count => count + 1); },
     onNodeMouseEnter: (_event: React.MouseEvent, node: CardNode) => { if (!focus && !zoomPreview.current) setHovered(node.id); },
     onNodeMouseLeave: () => { if (!zoomPreview.current) setHovered(undefined); if (pointerFocus.current) setKeyboardFocused(undefined); },
     onEdgeMouseEnter: (_event: React.MouseEvent, edge: { id: string }) => { if (!focus) setHoveredEdge(edge.id); },

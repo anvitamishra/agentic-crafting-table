@@ -14,7 +14,25 @@ export const attentionTierOf: Record<AttentionReason, AttentionTier> = {
   review: 'turn', assigned: 'turn', 'checks-failing': 'turn', comment: 'turn', validation: 'turn',
   finished: 'finished', approved: 'finished',
 };
+/** Whether what raised a signal went well: a second axis beside the tier, drawn as the colour of
+ * the tier mark and the reason words. The tier's shape and the words carry the meaning, so the
+ * outcome is never the only signal. */
+export const attentionOutcomes = ['good', 'neutral', 'bad'] as const;
+export type AttentionOutcome = typeof attentionOutcomes[number];
+/** The outcome of a signal whose source sent none. A source whose reason can mean either sends its own
+ * (`attention.set` `outcome`, `node.update` `attentionOutcome`, snapshot `attentionOutcome`). */
+export const attentionOutcomeOf: Record<AttentionReason, AttentionOutcome> = {
+  error: 'bad', 'checks-failing': 'bad',
+  input: 'neutral', review: 'neutral', assigned: 'neutral', comment: 'neutral', validation: 'neutral',
+  finished: 'good', approved: 'good',
+};
+const worse = (a: AttentionOutcome, b: AttentionOutcome) => attentionOutcomes.indexOf(a) >= attentionOutcomes.indexOf(b) ? a : b;
 export const NEEDS_ME = 'Needs me';
+/** The source of the one request an agent raises (NEEDS-ME-AGENT-REQUEST), one per agent so two agents on one item, and the
+ * item's own sources, never replace each other; a new request from the same agent replaces its last. */
+const AGENT_REQUEST_PREFIX = 'agent-request:';
+export const agentRequestSource = (agentNodeId: string) => `${AGENT_REQUEST_PREFIX}${agentNodeId}`;
+export const isAgentRequestSource = (source: string) => source.startsWith(AGENT_REQUEST_PREFIX);
 /** `name` where a tier is named, `count` after a number ("3 my turn"), `glyph` its 8×8 shape. */
 export const attentionTierInfo: Record<AttentionTier, { name: string; count: string; glyph: 'asking' | 'my-turn' | 'finished' }> = {
   asking: { name: 'Asking me', count: 'asking', glyph: 'asking' },
@@ -28,17 +46,33 @@ export function attentionTier(reasons: readonly AttentionReason[]): AttentionTie
 /** Finished is listed and marked, not counted, unless the person asks for it (Settings → Notifications). */
 export interface AttentionCounting { countFinished?: boolean }
 export const countsAsNeedsMe = (tier: AttentionTier, counting: AttentionCounting = {}) => tier !== 'finished' || counting.countFinished === true;
-/** `needsMe` is the one number: the rail, Dock, sheet header and dashboards all show it. */
-export interface AttentionCounts { asking: number; turn: number; finished: number; needsMe: number; top?: AttentionTier }
-export function attentionCounts(items: readonly { tier: AttentionTier }[], counting: AttentionCounting = {}): AttentionCounts {
-  const counts: AttentionCounts = { asking: 0, turn: 0, finished: 0, needsMe: 0 };
-  for (const item of items) { counts[item.tier]++; if (countsAsNeedsMe(item.tier, counting)) counts.needsMe++; }
+/** `needsMe` is the one number: the rail, Dock, sheet header and dashboards all show it. `outcomes`
+ * colours a mark that stands for several items: for each tier present, the worst outcome (bad, then
+ * neutral, then good) among the items of that tier; an item without an outcome is neutral. */
+export interface AttentionCounts { asking: number; turn: number; finished: number; needsMe: number; top?: AttentionTier; outcomes: Partial<Record<AttentionTier, AttentionOutcome>> }
+export function attentionCounts(items: readonly { tier: AttentionTier; outcome?: AttentionOutcome }[], counting: AttentionCounting = {}): AttentionCounts {
+  const counts: AttentionCounts = { asking: 0, turn: 0, finished: 0, needsMe: 0, outcomes: {} };
+  for (const item of items) {
+    counts[item.tier]++; if (countsAsNeedsMe(item.tier, counting)) counts.needsMe++;
+    const outcome = item.outcome ?? 'neutral', known = counts.outcomes[item.tier];
+    counts.outcomes[item.tier] = known ? worse(known, outcome) : outcome;
+  }
   const top = attentionTiers.find(tier => counts[tier] > 0);
   return top ? { ...counts, top } : counts;
 }
 /** "2 asking · 3 my turn · 1 finished": tiers in order, zeros omitted. */
-export function attentionCountText(counts: Pick<AttentionCounts, AttentionTier>, separator = ' · '): string {
-  return attentionTiers.filter(tier => counts[tier] > 0).map(tier => `${counts[tier]} ${attentionTierInfo[tier].count}`).join(separator);
+export function attentionCountText(counts: Pick<AttentionCounts, AttentionTier> & Partial<Pick<AttentionCounts, 'outcomes'>>, separator = ' · '): string {
+  return attentionTiers.filter(tier => counts[tier] > 0).map(tier => {
+    const outcome = attentionOutcomeText(counts.outcomes?.[tier], counts[tier]);
+    return `${counts[tier]} ${attentionTierInfo[tier].count}${outcome ? ` (${outcome})` : ''}`;
+  }).join(separator);
+}
+/** A tier's outcome in words beside its count, so a green or red mark for several items is never colour alone: the worst
+ * outcome among `count` items, nothing when it is neutral. */
+export function attentionOutcomeText(outcome: AttentionOutcome | undefined, count: number) {
+  if (outcome === 'bad') return count > 1 ? 'some went wrong' : 'went wrong';
+  if (outcome === 'good') return count > 1 ? 'all went well' : 'went well';
+  return undefined;
 }
 /** Accessible name of a mark: the tier, then the reason in words ("Asking me: Needs permission"). */
 export const attentionLabel = (tier: AttentionTier, detail?: string) => detail ? `${attentionTierInfo[tier].name}: ${detail}` : attentionTierInfo[tier].name;
@@ -58,46 +92,90 @@ type AttentionNode = GraphNode & { activity?: string; attention?: string };
 /** `notes` are the trigger-supplied reasons; `details` show each signal's note, or
  * its category label when its trigger gave none. */
 export interface AttentionItem { identity: string; node: AttentionNode; aliases: AttentionNode[]; reasons: AttentionReason[]; notes: string[]; details: string[];
+  /** The outcome of each of `details`, at the same index. */
+  outcomes: AttentionOutcome[];
   /** The highest tier among `reasons`. */
   tier: AttentionTier;
+  /** The outcome of the tier mark: the worst among the signals that give the item its tier. */
+  outcome: AttentionOutcome;
   /** When the oldest unread cycle among the aliases was raised, if recorded. */
   since?: string }
 export const ATTENTION_NOTE_LENGTH = 48;
-/** One plain line: no control or format characters, collapsed spaces, no
- * trailing period, at most ATTENTION_NOTE_LENGTH code points. */
+const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+/** What a person sees as characters: a joined emoji, a flag or a letter with its marks is one. */
+export const visibleCharacters = (text: string) => [...graphemes.segment(text)].map(part => part.segment);
+/** The most code units a note keeps, beside its visible characters: one joined emoji sequence counts as one character at any length. */
+export const ATTENTION_NOTE_UNITS = 6 * ATTENTION_NOTE_LENGTH;
+const MARKS_PER_LETTER = 3, ANY_MARKS_PER_LETTER = 8;
+/** The general combining-diacritical blocks, which stack on any letter; a script's own marks are left alone. */
+const DIACRITICAL = /[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]/u;
+const FLAG = /^\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{2,6}\u{E007F}/u;
+/** Of an emoji sequence, only what it needs: tags only in a black flag's subdivision sequence (2 to 6 tag letters or digits) ended by its cancel tag, a joiner
+ * only between two emoji. Other format characters go. */
+function emojiSequence(part: string) {
+  const flag = FLAG.exec(part)?.[0] ?? '';
+  const pieces = part.slice(flag.length).replace(/[\u{E0000}-\u{E007F}]/gu, '').split('\u200D')
+    .map(piece => piece.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')).filter(Boolean);
+  return flag + pieces.reduce((joined, piece) => joined && /^\p{Extended_Pictographic}/u.test(piece) && /\p{Extended_Pictographic}[\p{M}\u{1F3FB}-\u{1F3FF}]*$/u.test(joined) ? `${joined}\u200D${piece}` : joined + piece, '');
+}
+/** One plain line: control and format characters become spaces, except what an emoji sequence needs; a letter keeps at most 3
+ * combining diacriticals and 8 marks in all; spaces collapse and a trailing period goes. */
+export function plainLine(text: string) {
+  return visibleCharacters(text).map(part => /\p{Extended_Pictographic}/u.test(part) ? emojiSequence(part) : part.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' '))
+    .join('').replace(/\p{M}+/gu, marks => { let stacked = 0; return [...marks].filter(mark => !DIACRITICAL.test(mark) || ++stacked <= MARKS_PER_LETTER).slice(0, ANY_MARKS_PER_LETTER).join(''); })
+    .replace(/\s+/g, ' ').trim().replace(/\.+$/, '').trimEnd();
+}
+/** One plain line of at most ATTENTION_NOTE_LENGTH visible characters, cut with “…”. */
 export function attentionNote(text: string | undefined): string | undefined {
-  const value = text?.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').trimEnd();
+  const value = text === undefined ? '' : plainLine(text);
   if (!value) return undefined;
-  const points = [...value];
-  return points.length <= ATTENTION_NOTE_LENGTH ? value : `${points.slice(0, ATTENTION_NOTE_LENGTH - 1).join('').trimEnd()}…`;
+  const characters = visibleCharacters(value);
+  if (characters.length <= ATTENTION_NOTE_LENGTH && value.length <= ATTENTION_NOTE_UNITS) return value;
+  let kept = '';
+  for (const character of characters.slice(0, ATTENTION_NOTE_LENGTH - 1)) { if (kept.length + character.length >= ATTENTION_NOTE_UNITS) break; kept += character; }
+  return `${kept.trimEnd()}…`;
 }
 const unread = (node: AttentionNode) => node.attentionSeenVersion === undefined || node.attentionSeenVersion !== (node.attentionVersion ?? 0);
 const isReason = (value: unknown): value is AttentionReason => typeof value === 'string' && Object.hasOwn(attentionReasons, value);
-function signals(node: AttentionNode, seen = false) {
+const isOutcome = (value: unknown): value is AttentionOutcome => attentionOutcomes.includes(value as AttentionOutcome);
+interface Signal { reason: AttentionReason; note: string | undefined; outcome: AttentionOutcome; source?: string }
+function signals(node: AttentionNode, seen = false): Signal[] {
   if (!seen && !unread(node)) return [];
-  const all = [{ reason: node.attention, note: node.attentionNote }, ...Object.entries(node.attentionSources ?? {}).map(([source, reason]) => ({ reason, note: node.attentionNotes?.[source] }))];
-  return all.filter((signal): signal is { reason: AttentionReason; note: string | undefined } => isReason(signal.reason));
+  const all: { reason: string | undefined; note: string | undefined; outcome: string | undefined; source?: string }[] = [{ reason: node.attention, note: node.attentionNote, outcome: node.attentionOutcome },
+    ...Object.entries(node.attentionSources ?? {}).map(([source, reason]) => ({ reason, note: node.attentionNotes?.[source], outcome: node.attentionOutcomes?.[source], source }))];
+  return all.flatMap(signal => isReason(signal.reason) ? [{ reason: signal.reason, note: signal.note, outcome: isOutcome(signal.outcome) ? signal.outcome : attentionOutcomeOf[signal.reason], ...(signal.source ? { source: signal.source } : {}) }] : []);
 }
-/** Reasons that keep waiting on the person after their alert was seen: a question, a review, an approval gate, a failure to fix. */
+/** Reasons that keep waiting on the person after their alert was seen: a question, a review, an approval gate, a failure to fix.
+ * An agent's request is an alert only: once seen it waits nowhere. */
 export const WAITING_REASONS: readonly AttentionReason[] = ['input', 'review', 'error', 'checks-failing', 'validation'];
-/** What still waits on the person whether or not the alert was seen, with its tier and detail; nothing when only notices remain. */
-export function nodeWaitingAttention(node: AttentionNode): { tier: AttentionTier; detail: string; since?: string } | undefined {
-  const waiting = signals(node, true).filter(signal => WAITING_REASONS.includes(signal.reason)), tier = attentionTier(waiting.map(signal => signal.reason));
+/** What still waits on the person whether or not the alert was seen, with its tier and detail, the outcome of the mark (the
+ * worst of the waiting signals of that tier) and of the detail; nothing when only notices remain. */
+export function nodeWaitingAttention(node: AttentionNode): { tier: AttentionTier; outcome: AttentionOutcome; detail: string; detailOutcome: AttentionOutcome; since?: string } | undefined {
+  const waiting = signals(node, true).filter(signal => WAITING_REASONS.includes(signal.reason) && !(signal.source && isAgentRequestSource(signal.source))), tier = attentionTier(waiting.map(signal => signal.reason));
   if (!tier) return undefined;
-  const order = Object.keys(attentionReasons) as AttentionReason[], first = waiting.sort((a, b) => order.indexOf(a.reason) - order.indexOf(b.reason))[0];
-  return { tier, detail: first.note ?? attentionReasons[first.reason], ...(node.attentionAt ? { since: node.attentionAt } : {}) };
+  const { details, outcomes, outcome } = described(waiting);
+  return { tier, outcome: outcome!, detail: details[0], detailOutcome: outcomes[0], ...(node.attentionAt ? { since: node.attentionAt } : {}) };
 }
 export function nodeAttentionReasons(node: AttentionNode): AttentionReason[] {
   const values = new Set(signals(node).map(signal => signal.reason));
   return (Object.keys(attentionReasons) as AttentionReason[]).filter(reason => values.has(reason));
 }
-/** Notes and details of unread signals across nodes (aliases), in reason order. */
-export function attentionDetails(nodes: readonly AttentionNode[]) {
+/** Notes and details of unread signals across nodes (aliases), in reason order. Each detail has the worst
+ * outcome of the signals that say it; the mark has the worst outcome of the signals of the highest tier. */
+export function attentionDetails(nodes: readonly AttentionNode[]): { notes: string[]; details: string[]; outcomes: AttentionOutcome[]; outcome?: AttentionOutcome } {
+  return described(nodes.flatMap(node => signals(node)));
+}
+function described(signals: readonly Signal[]): ReturnType<typeof attentionDetails> {
   const order = Object.keys(attentionReasons) as AttentionReason[];
-  const all = nodes.flatMap(node => signals(node)).sort((a, b) => order.indexOf(a.reason) - order.indexOf(b.reason));
-  const noted = new Set(all.filter(signal => signal.note).map(signal => signal.reason));
-  return { notes: [...new Set(all.flatMap(signal => signal.note ? [signal.note] : []))],
-    details: [...new Set(all.filter(signal => signal.note || !noted.has(signal.reason)).map(signal => signal.note ?? attentionReasons[signal.reason]))] };
+  const all = [...signals].sort((a, b) => order.indexOf(a.reason) - order.indexOf(b.reason));
+  const noted = new Set(all.filter(signal => signal.note).map(signal => signal.reason)), phrases = new Map<string, AttentionOutcome>();
+  for (const signal of all.filter(signal => signal.note || !noted.has(signal.reason))) {
+    const text = signal.note ?? attentionReasons[signal.reason], known = phrases.get(text);
+    phrases.set(text, known ? worse(known, signal.outcome) : signal.outcome);
+  }
+  const tier = attentionTier(all.map(signal => signal.reason)), marked = all.filter(signal => attentionTierOf[signal.reason] === tier).map(signal => signal.outcome);
+  return { notes: [...new Set(all.flatMap(signal => signal.note ? [signal.note] : []))], details: [...phrases.keys()], outcomes: [...phrases.values()],
+    ...(marked.length ? { outcome: marked.reduce(worse) } : {}) };
 }
 
 /** Freeze only the unread cycles actually presented; a newer cycle or a new
@@ -128,16 +206,16 @@ export function attentionRestorable(nodes: readonly AttentionNode[], receipt: { 
 export const sessionLost = (node: { activity?: string; pose?: string }) => node.activity === 'unknown' && node.pose === 'ended';
 
 /** The tier one node shows on its own card, with its reason in words and since when. */
-export function nodeAttention(node: AttentionNode): { tier: AttentionTier; reasons: AttentionReason[]; detail: string; details: string[]; since?: string } | undefined {
+export function nodeAttention(node: AttentionNode): { tier: AttentionTier; outcome: AttentionOutcome; reasons: AttentionReason[]; detail: string; details: string[]; outcomes: AttentionOutcome[]; since?: string } | undefined {
   const reasons = nodeAttentionReasons(node), tier = attentionTier(reasons);
   if (!tier) return undefined;
-  const { details } = attentionDetails([node]);
-  return { tier, reasons, detail: details.join(' · '), details, ...(node.attentionAt ? { since: node.attentionAt } : {}) };
+  const { details, outcomes, outcome } = attentionDetails([node]);
+  return { tier, outcome: outcome!, reasons, detail: details.join(' · '), details, outcomes, ...(node.attentionAt ? { since: node.attentionAt } : {}) };
 }
 
 /** Tier counts over cards as they are drawn, one per node: a plot's members, a selection. */
 export function memberAttentionCounts(nodes: readonly AttentionNode[], counting: AttentionCounting = {}): AttentionCounts {
-  return attentionCounts(nodes.flatMap(node => { const tier = attentionTier(nodeAttentionReasons(node)); return tier ? [{ tier }] : []; }), counting);
+  return attentionCounts(nodes.flatMap(node => { const tier = attentionTier(nodeAttentionReasons(node)); return tier ? [{ tier, outcome: attentionDetails([node]).outcome }] : []; }), counting);
 }
 
 /** One resource, one entry; done is independent from new attention. Prefer the
@@ -150,7 +228,7 @@ export function attentionItems(nodes: readonly AttentionNode[], projectId?: stri
     const reasons = nodeAttentionReasons(node);
     if ((projectId && node.projectId !== projectId) || !isDrawn(node, nodes) || !reasons.length) continue;
     const identity = node.resourceId ?? node.id, reason = reasons[0];
-    const group: AttentionItem = groups.get(identity) ?? { identity, node, aliases: [], reasons: [], notes: [], details: [], tier: 'finished' };
+    const group: AttentionItem = groups.get(identity) ?? { identity, node, aliases: [], reasons: [], notes: [], details: [], outcomes: [], tier: 'finished', outcome: 'neutral' };
     group.aliases.push(node);
     if (node.attentionAt && (!group.since || node.attentionAt < group.since)) group.since = node.attentionAt;
     for (const reason of reasons) if (!group.reasons.includes(reason)) group.reasons.push(reason);

@@ -573,8 +573,14 @@ Commands use an envelope with `commandId`, `expectedRevision`, actor, and a
 validated payload. Existing command semantics remain authoritative. Apply command,
 invariants, revision increment, result and outgoing event in one transaction.
 Publish only after commit. Repeating the same command ID returns its saved result;
-reusing it with a different payload is rejected. A stale revision returns a typed
-conflict with the current revision and does not partially mutate state.
+reusing it with a different payload is rejected. Each commit also records, in its
+transaction, what it changed apart from session status (`revision_changes`), read from
+the rows it wrote. A stale revision is decided in the transaction that would commit it,
+on the filtered commands (`staleRevisionRefusal`, `staleConflicts`; what each command
+acts on comes from the shared `reach` supersets of its reducer branch): applied to the newest workspace when nothing the command acts on
+changed since, otherwise, or when a revision in between has no record, a typed
+conflict with the current revision and the changed subjects, without partially
+mutating state.
 
 External I/O never runs while holding a SQLite transaction. Create a durable job,
 commit, then invoke the connector/runtime. Persist the external identity before
@@ -748,7 +754,8 @@ there is no biome layer for that field and the SVG is the former markup unchange
 `ACT_TEST_NEIGHBORHOOD_STYLE` pins the drawn style in test launches only; it
 reaches the renderer in the page address and never changes saved settings.
 `ACT_TEST_ADVENT_DATE` does the same for the Advent calendar's date (`apps/desktop/renderer/advent/advent-date-pin.ts`): a test launch
-without it passes `advent=off` and shows no calendar; outside tests the renderer reads the real clock. The calendar's rules
+without it passes `advent=off` and shows no calendar; outside tests the renderer reads the real clock. `ACT_TEST_ADVENT_SNOW_SEED`
+seeds the snow's random numbers in a test launch (`advent-snow-seed`); otherwise the snow uses `Math.random`. The calendar's rules
 are pure functions of that date and the `advent` settings in `packages/core/advent/advent.ts`; the renderer's gift
 (`advent-calendar.tsx`), Settings page (`advent-settings.tsx`) and gifts (Santa hats in the working mark, `snowfall.tsx`)
 read them, and doors are opened through the ordinary settings write.
@@ -1331,7 +1338,9 @@ repository serializes cache use (in-process promise chain plus a `.lock` file,
 reclaimed when its owner process is gone or after ten minutes); other repositories
 proceed in parallel. The per-request repository is a `git clone --local` of the
 cache with hardlinked objects and the origin removed, then verification, merge base,
-bounded diff and detached checkout run there exactly as before. Hardlinks rather
+bounded diff and detached checkout run there exactly as before. The diff names a
+changed binary file with its blob ids but leaves its data out, so images do not count
+toward the 2 MiB limit; the checkout holds the file at the head. Hardlinks rather
 than alternates: the working copy has no path back to the cache, git writes in it
 never reach the cache, and a later cache repack or reset cannot remove objects a
 running review reads. When a git step fails on an existing cache and
@@ -1384,6 +1393,44 @@ credential-free backend metadata reader. Redirects revalidate public destination
 DNS cancellation is bounded too. A title failure still preserves the exact link
 with a domain fallback. Ordinary CI intercepts the browser launch at Electron's
 shell boundary rather than opening a user's browser.
+
+### Checkly On-call provider
+
+The built-in item family `checkly-oncall` (rules in [checkly-oncall.md](checkly-oncall.md))
+reads one provider through `packages/provider-runtime/checkly-oncall.ts`. Its key is a
+keychain provider like Linear and Slack (`KeychainProvider` in `keychain.ts` is
+`'linear' | 'slack' | 'checkly-oncall'`), its connection adapter
+(`checkly-oncall-connection.ts`) lists the key's accounts by name, and its transport
+goes through the account's request budget under the connection's name (`checkly-oncall-name.ts`). The
+transport sends only the documented reads and the five alert writes on an allow-list,
+never follows a redirect, caps an answer at 1 MiB and 15 s, sends each write once and
+reports a write without an answer as outcome unknown. In the package, one shared list
+read per connection and minute (`reads.ts`) feeds every item of that connection; a
+coordinator registered with `host.onWorkspace` places alert and incident cards beside
+the item of type `checkly-oncall.shift`. The family needed three host additions, all generic: a creation field
+may name the provider connection (`creation.connectionField`), `ProviderConnections.enabled`
+lists a provider's enabled connections, and the provider read view has an `actions`
+slot in its header. A provider snapshot may also carry `cardFill` (`info` or `error`),
+which tints the card's face.
+
+An alert card that pages the person is investigated by a hidden agent
+(ONCALL-INV). `investigations.ts` runs the queue on the package's own storage
+(`investigations`, one record per connection and alert group), at most two runs per
+connection, and launches through `WorkspaceServices.agents` with the alert as the
+hidden agent's owner and context; nothing starts where the app has no agent
+sessions. The pure rules (states, order, report limits, cues, history days) are in
+`investigation.ts`, the prompt with the alert data in a marked block in `prompt.ts`,
+and the skill ships as `skill/SKILL.md` with a byte-equal copy in `skill.ts`. The
+report arrives through the package's MCP tool `workspace_report_investigation`,
+which only the run's own agent may call; it goes to the runtime operation
+`checkly-oncall.investigation`, whose start, stop and show are window-only and in the
+box callers' deny list. The agent is launched with `itemContentWithheld: true`:
+the host's agent context (`agent-context.ts`) then offers it the items it is linked
+to by id and type only, with no titles, summaries, facts or content and no project
+items, so the alert's text reaches it only in the prompt's marked block. The
+package's presentation hook adds the cues and the review
+note (NEEDS-03) to the alert card. Adding them needed one host change: the 8×8
+`search` glyph is an allowed indicator icon.
 
 ### Provider request budget
 
@@ -2142,12 +2189,13 @@ leaves the list or is cancelled restores the canonical order. Keys on a focused
 row (N, L, Space, Alt+↑/↓) emit the same command and prevent default, so the
 workspace shortcut catalog ignores them; fields and editors keep their keys.
 
-Linear workflow catalogues use a bounded (500-team), host-owned in-memory cache
-injected into short-lived clients. Keys contain account and team, never project
-or ticket. Successful validated reads populate cloned values; failed reads do
-not. Issue identity/current state is still read on menu opening. Unknown observed
-states trigger a catalogue read; explicit mutations always validate a fresh
-workflow. Restart creates an empty cache. Credentials remain outside the cache.
+The Linear issue read asks for its team's statuses (`team { id states(first: 250) … }`)
+in the same request, and the item's saved read keeps them, so the status menu opens
+without a request. A complete, valid list fills a bounded (500-team), host-owned
+in-memory cache injected into short-lived clients; keys contain account and team, never
+project or ticket, and failed reads fill nothing. Only a read whose list is incomplete
+falls back to the separate workflow read. A status write is sent without reading the
+issue first. Restart creates an empty cache. Credentials remain outside the cache.
 
 A checklist to-do may carry `triage`: `{ source, key, label, url?, status?, item }`,
 the provider work it was imported for, its provider state name and the item to

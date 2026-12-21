@@ -16,7 +16,7 @@ import { pluginDiscoverySchema } from '../../src/resource-plugins/url-input.ts';
 import { createKeepAwake, createWorkAwake } from './keep-awake.ts';
 import { ScreenReaderWatch, assistiveTechnologyOverride, voiceOverRunning } from './assistive-technology.ts';
 import { NEIGHBORHOOD_STYLE_PARAMETER, neighborhoodStylePin } from './neighborhood-style-pin.ts';
-import { ADVENT_DATE_PARAMETER, adventDatePin } from './renderer/advent/advent-date-pin.ts';
+import { adventTestQuery } from './renderer/advent/advent-date-pin.ts';
 import { COLOR_SCHEME_PARAMETER, WINDOW_BACKGROUND, fillWindowBackground, themeSource } from './appearance.ts';
 import { settingsWriteSchema } from '../../packages/core/settings.ts';
 import { providerAccountsSchema, providerRefreshSchema, providerSelectSchema } from '../../packages/core/connections.ts';
@@ -28,6 +28,7 @@ import { app, BrowserWindow, ipcMain, nativeImage, net, protocol, session, shell
 import { join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { isPluginRequest, pluginRequestSchemas } from '../../packages/core/plugin-requests.ts';
@@ -52,7 +53,8 @@ import { SessionWake } from './session-wake.ts';
 import { managedSessionsSchema, sessionPageSchema, manageSessionSchema, inputSchema, readSessionSchema, resizeSchema, sessionIdSchema } from '../../packages/session-runtime/protocol.ts';
 import { installLifecycle } from './lifecycle.ts';
 import { createQuitQuestion } from './quit-question.ts';
-import { clearUpdateFailure, readUpdateFailure, resolveLauncher, startUpdateRestart, updateCheckout } from './update-restart.ts';
+import { clearUpdateFailure, leaveForUpdate, readUpdateFailure, resolveLauncher, startUpdateRestart, updateBackupsPath, updateCheckout, updateInProgress } from './update-restart.ts';
+import { installedByHomebrew } from '../../packages/core/updates.ts';
 import type { UpdateStatus } from '../../packages/core/updates.ts';
 import { closeHidesWindow, createWindowPresence } from './window-presence.ts';
 import { readWindowState, resolveWindowState, trackWindowState } from './window-state.ts';
@@ -193,7 +195,8 @@ async function main() {
   ipcMain.handle('app:info', async event => {
     assertCaller(event);
     const [checkout, updateFailure] = await Promise.all([updateCheckout(app.getPath('exe'), app.isPackaged), readUpdateFailure(app.getPath('userData'))]);
-    return { name: 'Agentic Crafting Table', version: app.getVersion(), packaged: app.isPackaged, updateRestart: Boolean(checkout), updateFailure };
+    const homebrew = app.isPackaged && !checkout && installedByHomebrew(app.getPath('exe'), process.platform, existsSync);
+    return { name: 'Agentic Crafting Table', version: app.getVersion(), packaged: app.isPackaged, updateRestart: Boolean(checkout) || (Boolean(testDirectory) && process.env.ACT_TEST_UPDATE_RESTART === '1'), homebrew, updateFailure, updateBackups: updateBackupsPath(app.getPath('userData')) };
   });
   ipcMain.handle('app:badge', (event, input: unknown) => {
     assertCaller(event);
@@ -440,10 +443,12 @@ async function main() {
         case 'standup.status': result = await workspace.call(method); break;
         case 'updates.status': case 'updates.check': result = await workspace.call<UpdateStatus>(method); void clearUpdateFailure(app.getPath('userData'), result as UpdateStatus); break;
         case 'updates.restart': {
+          z.object({}).strict().parse(args ?? {});
           const checkout = await updateCheckout(app.getPath('exe'), app.isPackaged);
           if (!checkout || !lifecycle) throw new Error('This app was not installed from a checkout it can update.');
-          const [{ app: subject }, launcher] = await Promise.all([workspace.call<UpdateStatus>('updates.status'), resolveLauncher()]);
-          lifecycle.quit(() => startUpdateRestart(checkout, app.getPath('userData'), subject.latest, launcher)); result = null; break;
+          const [{ app: subject }, launcher, settings] = await Promise.all([workspace.call<UpdateStatus>('updates.status'), resolveLauncher(), workspace.call<SettingsSnapshot>('settings.read')]);
+          const backups = settings.value.updates.backupDirectory || updateBackupsPath(app.getPath('userData'));
+          lifecycle.quit(() => startUpdateRestart(checkout, app.getPath('userData'), subject.latest, launcher, backups)); result = null; break;
         }
         case 'attention.history': result = await workspace.call(method, z.object({ offset: z.number().int().min(0).max(99).default(0), limit: z.number().int().min(1).max(100).default(10) }).strict().parse(args ?? {})); break;
         case 'plugins.discover': result = await workspace.call(method, pluginDiscoverySchema.parse(args)); break;
@@ -536,8 +541,7 @@ async function main() {
     window.webContents.on('will-attach-webview', (event, preferences, params) => { if (!attachEmbeddedPage(preferences, params)) event.preventDefault(); });
     const query = new URLSearchParams(spike ? { spike: '1' } : {}), pinnedStyle = neighborhoodStylePin(Boolean(testDirectory), process.env.ACT_TEST_NEIGHBORHOOD_STYLE);
     if (pinnedStyle) query.set(NEIGHBORHOOD_STYLE_PARAMETER, pinnedStyle);
-    const adventDate = adventDatePin(Boolean(testDirectory), process.env.ACT_TEST_ADVENT_DATE);
-    if (adventDate) query.set(ADVENT_DATE_PARAMETER, adventDate);
+    for (const [name, value] of adventTestQuery(Boolean(testDirectory), process.env)) query.set(name, value);
     query.set(COLOR_SCHEME_PARAMETER, colorScheme());
     await window.loadURL(`${origin}/index.html${query.size ? `?${query}` : ''}`);
     return window;
@@ -599,9 +603,13 @@ async function main() {
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 if (app.requestSingleInstanceLock()) {
-  app.on('second-instance', (_event, argv = []) => {
-    const link = installLinkArgument(argv);
-    if (link) receiveInstallLink(link); else void showWindow();
-  });
-  main().catch(error => { console.error(error); app.exit(1); });
+  const update = updateInProgress(app.getPath('exe'), app.isPackaged);
+  if (update) void leaveForUpdate(update);
+  else {
+    app.on('second-instance', (_event, argv = []) => {
+      const link = installLinkArgument(argv);
+      if (link) receiveInstallLink(link); else void showWindow();
+    });
+    main().catch(error => { console.error(error); app.exit(1); });
+  }
 } else app.quit();

@@ -16,8 +16,9 @@ import type { ChoiceConfirm, JsonObject } from '../../types.ts';
  * phase and approves the next gate only after a passing validation.
  * Every write is sent once; any doubt halts, and nothing is ever rolled back. */
 export const AUTO_DEPLOY_OPERATION = 'github.rollout.autoDeploy';
-/** Operations of auto deploy only the person runs, from the window: setting the pull request's validation speed (VALIDATION-SPEED). */
-export const AUTO_DEPLOY_PERSON_ONLY = ['speed'] as const;
+/** Operations of auto deploy only the person runs, from the window: setting the pull request's validation speed (VALIDATION-SPEED) and
+ * what every validation is told (VALIDATION-INSTRUCTIONS). */
+export const AUTO_DEPLOY_PERSON_ONLY = ['speed', 'instructions'] as const;
 /** The view request that opens the Auto deploy settings window on a pull request or a rollout. */
 export const AUTO_DEPLOY_SETTINGS_VIEW = 'auto-deploy-settings';
 /** What the Auto deploy settings window shows. Before arming: the question, what auto deploy will do (`note`), the catch-up choice when
@@ -27,6 +28,9 @@ export interface AutoDeploySettings {
   title: string; armed: boolean; prompt: string; context: JsonObject; action: 'Start auto deploy' | 'Save';
   note?: string; refusal?: string; pick?: NonNullable<ChoiceConfirm['pick']>; chosen?: { label: string; value: string };
   speed?: { current: ValidationSpeed; others?: ValidationSpeed; options: { id: ValidationSpeed; label: string; note: string }[] }; speedless?: string;
+  /** What every validation of the pull request's rollouts is told (VALIDATION-INSTRUCTIONS), '' for nothing, its cap, and `others`: the
+   * numbers of the other pull requests of those rollouts whose texts their validations are told too. */
+  instructions?: { current: string; max: number; others?: string[] };
 }
 export const FIX_ATTEMPTS = 2;
 /** A Normal validation without a final verdict this long after it was requested halts; each speed has its own (VALIDATION-SPEED). */
@@ -195,7 +199,8 @@ const UNCONFIRMED: Record<AutoDeployWrite['kind'], string> = {
   tag: 'The [ship] tag could not be confirmed.', update: 'The branch update could not be confirmed.', rebase: 'The rebase request to the agent could not be confirmed.',
   findings: 'The findings sent to the fixer could not be confirmed.', merge: 'The merge could not be confirmed.', approve: 'The approval could not be confirmed.', fix: 'The fix request to the agent could not be confirmed.',
 };
-const FAILED_JOB = new Set(['failure', 'timed_out', 'startup_failure', 'cancelled']);
+/** Conclusions of a job that failed, was cancelled or whose gate was rejected. */
+export const FAILED_JOB = new Set(['failure', 'timed_out', 'startup_failure', 'cancelled']);
 const ran = (job: RolloutJob) => !['skipped', 'cancelled', 'neutral'].includes(job.conclusion ?? '');
 /** The jobs a gate holds back. A phased rollout gates the same environment once per phase, so the gate's identity
  * is its environments plus these jobs; without any, the environments alone. */
@@ -417,6 +422,9 @@ function phase(record: AutoDeployRecord, rollout: RolloutFacts, now: number): Au
   }
   return { kind: 'done' };
 }
+
+/** Whether auto deploy is done with this rollout: its run completed with success, each of its checks passed and no gate remains. */
+export const rolloutDone = (record: AutoDeployRecord, rollout: RolloutFacts, now: number) => phase(record, rollout, now).kind === 'done';
 
 const STEP_OF: Record<Exclude<AutoDeployDecision['kind'], 'wait' | 'halt' | 'stop' | 'done'>, AutoDeployStep> = { ready: 'marking-ready', tag: 'tagging', update: 'updating-branch', rebase: 'rebasing', 'send-findings': 'fixing-findings', merge: 'merging', fix: 'fixing-ci', validate: 'validating', approve: 'approving' };
 /** The record after a decision: the step and its detail for the status line; a halt, stop or done ends it. A stop is a person's

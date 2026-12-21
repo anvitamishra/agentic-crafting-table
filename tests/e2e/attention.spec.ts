@@ -166,7 +166,7 @@ test('needs me stays as a neutral control and keeps seen notifications under Ear
   await list.getByRole('button', { name: 'Dismiss Plan switcher from Needs me', exact: true }).click();
   const plan = earlier.getByRole('button', { name: 'Open earlier Plan switcher', exact: true });
   await expect(plan.locator('span')).toHaveText('· Review requested'); await expect(plan).toContainText(/Seen /);
-  await expect(plan).toHaveAttribute('title', /^Billing redesign · Raised .* · Seen /);
+  await expect(plan).toHaveAccessibleDescription(/^Review requested · .*Billing redesign · Raised .* · Seen /); await expect(plan).not.toHaveAttribute('title');
   expect((await plan.boundingBox())!.height).toBeLessThanOrEqual(32);
   await expect(list.getByRole('button', { name: 'Open Claude · implementation', exact: true })).toBeVisible();
   await page.mouse.move(4, 4);
@@ -224,7 +224,7 @@ test('completion notices stack, expire without marking read, open items, and nev
   await expect(first).toBeVisible(); await expect(second).toBeVisible();
   await expect(first).toContainText('Agent finished'); await expect(second).toContainText('Finished · ready to view');
   // Finished work is listed in Needs me without being counted.
-  await expect(page.getByRole('button', { name: 'Needs me', exact: true })).toHaveAttribute('title', 'Needs me · 2 finished · Right-click to hold open');
+  await expect(page.getByRole('button', { name: 'Needs me', exact: true })).toHaveAttribute('title', 'Needs me · 2 finished (all went well) · Right-click to hold open');
   const a = (await first.boundingBox())!, b = (await second.boundingBox())!;
   expect(a.x).toBeLessThan(50); expect(a.y + a.height).toBeLessThan(b.y);
   await capture(page, 'completion-notices.png');
@@ -234,7 +234,7 @@ test('completion notices stack, expire without marking read, open items, and nev
   await page.getByRole('button', { name: 'Needs me', exact: true }).click();
   await page.getByRole('button', { name: 'Dismiss Claude · implementation from Needs me', exact: true }).click();
   await page.getByRole('button', { name: 'Close needs me', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Needs me', exact: true })).toHaveAttribute('title', 'Needs me · 1 finished · Right-click to hold open');
+  await expect(page.getByRole('button', { name: 'Needs me', exact: true })).toHaveAttribute('title', 'Needs me · 1 finished (went well) · Right-click to hold open');
   await expect(second).toHaveCount(0, { timeout: 7000 });
   await expect(page.getByRole('button', { name: 'Needs me', exact: true })).toBeVisible();
   await page.reload();
@@ -244,7 +244,7 @@ test('completion notices stack, expire without marking read, open items, and nev
   await expect(page.locator('.act-toast')).toHaveCount(0);
   await apply(page, [finish('agent', 'turn-two')]);
   await expect(first).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Needs me', exact: true })).toHaveAttribute('title', 'Needs me · 2 finished · Right-click to hold open');
+  await expect(page.getByRole('button', { name: 'Needs me', exact: true })).toHaveAttribute('title', 'Needs me · 2 finished (all went well) · Right-click to hold open');
 });
 
 
@@ -740,10 +740,17 @@ test('opening marks an item seen only for the types chosen in settings', async (
   await expect(needs(1)).toBeVisible(); await expect(seen).toHaveCount(0);
   const node = (await read(page)).nodes.find(node => node.id === 'pr')!;
   expect(node.attentionSeenVersion).toBe(node.attentionVersion ?? 0); expect(node.attention).toBe('review');
-  // Attention that arrives while the item is open waits for an explicit Mark seen.
+  // Attention that arrives for the item open in the focused window is seen as it arrives; in the background it waits.
+  const focused = await page.evaluate(() => window.craftingTable.windowFocused());
   await apply(page, [{ type: 'attention.set', id: 'pr', source: 'review', reason: 'review', eventId: 'while-open' }]);
-  await expect(needs(2)).toBeVisible(); await expect(seen).toBeVisible();
+  if (focused) {
+    await expect.poll(async () => { const pr = (await read(page)).nodes.find(node => node.id === 'pr')!; return pr.attentionSeenVersion === pr.attentionVersion; }).toBe(true);
+    await expect(needs(1)).toBeVisible(); await expect(seen).toHaveCount(0);
+  } else { await expect(needs(2)).toBeVisible(); await expect(seen).toBeVisible(); }
   await close.click();
+  // Attention that arrived while it was closed is marked seen by opening it with the keyboard.
+  await apply(page, [{ type: 'attention.set', id: 'pr', source: 'review', reason: 'review', eventId: 'while-closed' }]);
+  await expect(needs(2)).toBeVisible();
   await page.locator('.react-flow__node[data-id="pr"]').focus(); await page.keyboard.press('Enter');
   await focus('pr'); await expect(needs(1)).toBeVisible();
   await close.click();

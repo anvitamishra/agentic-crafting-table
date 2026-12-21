@@ -14,7 +14,7 @@ import type { SettingsSnapshot } from '../../../packages/core/settings.ts';
 import type { AppSettings } from '../../../packages/core/settings.ts';
 import { REVIEW_AGENTS } from '../../../src/pull-requests/review-agents.ts';
 import { STANDUP_ENABLED } from '../../../packages/core/standup.ts';
-import { UPDATE_COMMAND, appReleaseUrl, appUpdateRow } from '../../../packages/core/updates.ts';
+import { appReleaseUrl, appUpdateDescription, appUpdateRow } from '../../../packages/core/updates.ts';
 import type { UpdateStatus } from '../../../packages/core/updates.ts';
 import { Button } from './ui/button.tsx';
 import { claudePermissionSettings } from '../../../packages/core/claude-settings.ts';
@@ -31,7 +31,12 @@ import { MenuOrderSettings } from './menu-order-settings.tsx';
 import type { PluginDescription } from '../../../src/resource-plugins/describe.client.ts';
 import { ProviderSettings } from './provider-settings.tsx';
 import { itemViewProfiles } from '../../../packages/core/item-views.ts';
-import { SettingsTree } from './settings-tree.tsx';
+import { SettingsTree, settingsEntryId } from './settings-tree.tsx';
+import { SettingsSearch } from './settings-search-field.tsx';
+import type { SettingsSearchHandle } from './settings-search-field.tsx';
+import { findSetting } from './settings-search.ts';
+import type { SettingsTarget } from './settings-search.ts';
+import { isFindKey } from './terminal-keys.ts';
 import { draftChanges } from './settings-changes.ts';
 import { ItemViewSettings } from './item-view-settings.tsx';
 import { pluginSettingsPages } from './plugin-settings.tsx';
@@ -99,7 +104,9 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
   const [checkingUpdates, setCheckingUpdates] = useState(false), [updateCheck, setUpdateCheck] = useState(true), updates = updatesProp?.status;
   const checkUpdates = () => { setCheckingUpdates(true); updatesProp?.check().catch(() => {}).finally(() => setCheckingUpdates(false)); };
   const [restartError, setRestartError] = useState<string>();
-  const updateRow = appUpdateRow({ app: updates?.app, checkout: Boolean(appInfo?.updateRestart), packaged: Boolean(appInfo?.packaged), failure: restartError ? { at: Infinity, message: restartError } : appInfo?.updateFailure });
+  const install = { app: updates?.app, checkout: Boolean(appInfo?.updateRestart), packaged: Boolean(appInfo?.packaged), homebrew: Boolean(appInfo?.homebrew) };
+  const updateRow = appUpdateRow({ ...install, failure: restartError ? { at: Infinity, message: restartError } : appInfo?.updateFailure });
+  const [backupFolder, setBackupFolder] = useState('');
   const updateAndRestart = () => { setRestartError(undefined); window.craftingTable.updatesRestart().catch(error => setRestartError(error.message)); };
   useEffect(() => { let mounted = true; window.craftingTable.appInfo().then(info => { if (mounted) setAppInfo(info); }).catch(error => { if (mounted) setInfoError(String(error)); }); return () => { mounted = false; }; }, []);
   const sections = ['Connections', 'Items', 'Agents', 'Secrets', 'Remote boxes', 'Map', 'Notifications', 'AI features', 'General', ...adventSettingsPages(), 'Plugins', 'Data & diagnostics'] as const;
@@ -153,7 +160,7 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
     if (features.messageQueue) return;
     void window.craftingTable.workspaceRead().then(snapshot => setHeldMessages(Object.values((snapshot as { agentMessages?: Record<string, { count: number }> }).agentMessages ?? {}).reduce((total, entry) => total + entry.count, 0)), () => {});
   }, [features.messageQueue]);
-  const [warnBeforeClosing, setWarnBeforeClosing] = useState(true), [agentsActForPerson, setAgentsActForPerson] = useState(true), [doubleClickOpensWeb, setDoubleClickOpensWeb] = useState(false), [snapToGrid, setSnapToGrid] = useState(false), [groundRightClickRing, setGroundRightClickRing] = useState(false), [offscreenAttention, setOffscreenAttention] = useState(false), [reviewOpenCounts, setReviewOpenCounts] = useState(false), [sessionCracks, setSessionCracks] = useState(false), [agentMessagesOnCards, setAgentMessagesOnCards] = useState(false), [codexUsageWidget, setCodexUsageWidget] = useState(false), [boxClouds, setBoxClouds] = useState(true), [mapCorner, setMapCorner] = useState<AppSettings['mapCorner']>('projects'), [mapCollisions, setMapCollisions] = useState<AppSettings['mapCollisions']>('shove'), [appearance, setAppearance] = useState<AppSettings['appearance']>('system'), [itemDelete, setItemDelete] = useState(false), [autoReview, setAutoReview] = useState<AppSettings['autoReview']>({ enabled: false, agents: ['claude'] }), [mapPlots, setMapPlots] = useState(true), [hideImpliedLinks, setHideImpliedLinks] = useState(true);
+  const [warnBeforeClosing, setWarnBeforeClosing] = useState(true), [agentsActForPerson, setAgentsActForPerson] = useState(true), [doubleClickOpensWeb, setDoubleClickOpensWeb] = useState(false), [snapToGrid, setSnapToGrid] = useState(false), [groundRightClickRing, setGroundRightClickRing] = useState(false), [offscreenAttention, setOffscreenAttention] = useState(false), [reviewOpenCounts, setReviewOpenCounts] = useState(false), [sessionCracks, setSessionCracks] = useState(false), [agentMessagesOnCards, setAgentMessagesOnCards] = useState(false), [codexUsageWidget, setCodexUsageWidget] = useState(false), [boxClouds, setBoxClouds] = useState(true), [mapCorner, setMapCorner] = useState<AppSettings['mapCorner']>('projects'), [mapCollisions, setMapCollisions] = useState<AppSettings['mapCollisions']>('shove'), [appearance, setAppearance] = useState<AppSettings['appearance']>('system'), [itemDelete, setItemDelete] = useState(false), [autoReview, setAutoReview] = useState<AppSettings['autoReview']>({ enabled: false, agents: ['claude'], outOfNeedsMe: false }), [mapPlots, setMapPlots] = useState(true), [hideImpliedLinks, setHideImpliedLinks] = useState(true);
   const [advent, setAdvent] = useState<AppSettings['advent']>({ enabled: true, opened: {}, switchedOff: [], giftOptions: {} });
   const [itemViews, setItemViews] = useState<AppSettings['itemViews']>({});
   const [pluginSettings, setPluginSettings] = useState<AppSettings['plugins']>({}), pluginPages = useMemo(() => pluginSettingsPages(plugins), [plugins]);
@@ -173,14 +180,14 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
       setWarnBeforeClosing(snapshot.value.warnBeforeClosing); setAgentsActForPerson(snapshot.value.agentsActForPerson); setConversation(snapshot.value.pullRequestConversation); setCardLabels(snapshot.value.pullRequestCardLabels); setDiagnostics(snapshot.value.diagnostics); setItemViews(snapshot.value.itemViews); setItemMapSizes(snapshot.value.itemMapSizes); setPluginSettings(snapshot.value.plugins);
       setNeighborhood(snapshot.value.neighborhoodAppearance); setBelowAnimation(snapshot.value.belowAnimation); setUndermapLayout(snapshot.value.undermapLayout); setWorkingMark(snapshot.value.workingMark); setMapDashboards(snapshot.value.mapDashboards); setMapPlots(snapshot.value.mapPlots); setHideImpliedLinks(snapshot.value.hideImpliedLinks); setDoubleClickOpensWeb(snapshot.value.doubleClickOpensWeb); setSnapToGrid(snapshot.value.snapToGrid); setGroundRightClickRing(snapshot.value.groundRightClickRing); setOffscreenAttention(snapshot.value.offscreenAttention); setReviewOpenCounts(snapshot.value.reviewOpenCounts); setSessionCracks(snapshot.value.sessionCracks); setAgentMessagesOnCards(snapshot.value.agentMessagesOnCards); setCodexUsageWidget(snapshot.value.codexUsageWidget); setAgentView(snapshot.value.agentView); setBoxClouds(snapshot.value.boxClouds); setMapCorner(snapshot.value.mapCorner); setMapCollisions(snapshot.value.mapCollisions); setAppearance(snapshot.value.appearance); setItemDelete(snapshot.value.itemDelete); setAutoReview(snapshot.value.autoReview); setTerminal(snapshot.value.terminal); setAdvent(snapshot.value.advent);
       setAgentProviders(snapshot.value.agentProviders); setAgentThinking(snapshot.value.agentThinking); setAutoMode(snapshot.value.claude.autoMode); setNotifications(snapshot.value.notifications);
-      setQuickIds(snapshot.value.quickItemTypes); setMenus(snapshot.value.menus); setDefaultDirectory(snapshot.value.defaultWorkingDirectory); setSummaries(snapshot.value.summaries); setPadding(String(snapshot.value.neighborhoodPadding)); setSaved(snapshot); setRemote(snapshot.value.claude.remoteControl); setAwake(snapshot.value.keepAwake); setWorkAwake(snapshot.value.keepAwakeWhileWorking); setUpdateCheck(snapshot.value.updates.check); setArgumentsText(snapshot.value.claude.arguments.join('\n'));
+      setQuickIds(snapshot.value.quickItemTypes); setMenus(snapshot.value.menus); setDefaultDirectory(snapshot.value.defaultWorkingDirectory); setSummaries(snapshot.value.summaries); setPadding(String(snapshot.value.neighborhoodPadding)); setSaved(snapshot); setRemote(snapshot.value.claude.remoteControl); setAwake(snapshot.value.keepAwake); setWorkAwake(snapshot.value.keepAwakeWhileWorking); setUpdateCheck(snapshot.value.updates.check); setBackupFolder(snapshot.value.updates.backupDirectory); setArgumentsText(snapshot.value.claude.arguments.join('\n'));
     }).catch(error => { if (mounted) setError(error.message); });
     return () => { mounted = false; };
   }, []);
   const limited = Boolean(summaries && (summaries.enabled || summaries.agentTitles || summaries.attachTitles || summaries.plotNames || summaries.projectSummaries || (STANDUP_ENABLED && summaries.standupDigests)));
   const claude = { remoteControl: remote, autoMode, arguments: argumentsText.split(/\r?\n/).map(value => value.trim()).filter(Boolean) };
   const permission = claudePermissionSettings(claude);
-  const draft = saved && { ...withoutAgentView(saved.value), ...(agentView ? { agentView } : {}), notifications, warnBeforeClosing, agentsActForPerson, pullRequestConversation: conversation, pullRequestCardLabels: cardLabels, itemViews, itemMapSizes, menus, plugins: pluginSettings, diagnostics: diagnostics!, quickItemTypes: quickIds, defaultWorkingDirectory: defaultDirectory.trim(), summaries: summaries!, neighborhoodPadding: Number(padding), neighborhoodAppearance: neighborhood, belowAnimation, undermapLayout, workingMark, mapDashboards, mapPlots, hideImpliedLinks, doubleClickOpensWeb, snapToGrid, groundRightClickRing, offscreenAttention, reviewOpenCounts, sessionCracks, agentMessagesOnCards, codexUsageWidget, boxClouds, mapCorner, mapCollisions, appearance, itemDelete, autoReview, terminal, keepAwake: awake, keepAwakeWhileWorking: workAwake, claude, agentProviders, agentThinking, advent, updates: { check: updateCheck } };
+  const draft = saved && { ...withoutAgentView(saved.value), ...(agentView ? { agentView } : {}), notifications, warnBeforeClosing, agentsActForPerson, pullRequestConversation: conversation, pullRequestCardLabels: cardLabels, itemViews, itemMapSizes, menus, plugins: pluginSettings, diagnostics: diagnostics!, quickItemTypes: quickIds, defaultWorkingDirectory: defaultDirectory.trim(), summaries: summaries!, neighborhoodPadding: Number(padding), neighborhoodAppearance: neighborhood, belowAnimation, undermapLayout, workingMark, mapDashboards, mapPlots, hideImpliedLinks, doubleClickOpensWeb, snapToGrid, groundRightClickRing, offscreenAttention, reviewOpenCounts, sessionCracks, agentMessagesOnCards, codexUsageWidget, boxClouds, mapCorner, mapCollisions, appearance, itemDelete, autoReview, terminal, keepAwake: awake, keepAwakeWhileWorking: workAwake, claude, agentProviders, agentThinking, advent, updates: { check: updateCheck, backupDirectory: backupFolder.trim() } };
   const changes = useMemo(() => saved ? draftChanges(saved.value, draft!, pluginPages) : [], [saved, JSON.stringify(draft)]);
   const dirty = changes.length > 0, [discarding, setDiscarding] = useState(false);
   const requestClose = () => { if (dirty) setDiscarding(true); else close(); };
@@ -194,6 +201,26 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
   const label = (id: string) => profiles.find(profile => profile.key === id)?.name ?? id;
   const named = (ids: string[]) => [...new Set(ids.filter(Boolean))].map(label).join(', ');
   const marked = (id: string) => invalid.includes(id) ? 'invalid' as const : changes.includes(id) ? 'dirty' as const : undefined;
+  const search = useRef<SettingsSearchHandle>(null), [hit, setHit] = useState<{ target: SettingsTarget }>();
+  const revealHit = (target: SettingsTarget) => {
+    selectSection(target.page);
+    if (content.current && findSetting(content.current, target)?.closest('[data-advanced]')) openAdvanced(target.page);
+    setHit({ target });
+  };
+  // While settings load only the header can take focus; the find field takes it over once it is there.
+  const loaded = Boolean(saved);
+  useEffect(() => { if (loaded && document.activeElement?.closest('.settings-editor .floating-panel-header, .settings-editor .editor-heading')) search.current?.focus(); }, [loaded]);
+  // Runs after the page is shown, so sections that mount with their page are there too.
+  useEffect(() => {
+    const element = hit && content.current && findSetting(content.current, hit.target);
+    if (!element) return;
+    if (element.matches('[data-settings-section]')) { document.getElementById(settingsEntryId(hit.target.page))?.focus(); return; }
+    element.dataset.searchHit = ''; element.scrollIntoView({ block: element.matches('.settings-section') ? 'start' : 'center' });
+    // The Reset button of a changed setting comes before its control; focusing it would let Space or Enter undo the change.
+    element.querySelector<HTMLElement>(':is(input, select, textarea, button):not(:disabled, .setting-row-meta *)')?.focus({ preventScroll: true });
+    const clear = () => { delete element.dataset.searchHit; }, timer = setTimeout(clear, 2400);
+    return () => { clearTimeout(timer); clear(); };
+  }, [hit]);
   const tree = entries.map(entry => ({ ...entry, marker: marked(entry.id) ?? (entry.children && !expanded.has(entry.id) ? entry.children.map(child => marked(child.id)).find(Boolean) : undefined), children: entry.children?.map(child => ({ ...child, marker: marked(child.id) })) }));
   return <form onInvalid={event => {
     const field = event.target as HTMLInputElement, pane = field.closest<HTMLElement>('[data-settings-section]');
@@ -203,7 +230,10 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
       event.preventDefault();
       if (!invalidField.current && pane) { invalidField.current = field; selectSection(pane.dataset.settingsSection!); }
     }
-  }} className="inline-editor floating-panel settings-editor" role="dialog" aria-modal="true" aria-label="Settings" ref={panel} data-dragging={dragging} style={{ left: position.x, top: position.y }} onKeyDown={overlayKeys} onSubmit={async event => {
+  }} className="inline-editor floating-panel settings-editor" role="dialog" aria-modal="true" aria-label="Settings" ref={panel} data-dragging={dragging} style={{ left: position.x, top: position.y }} onKeyDown={event => {
+    if (isFindKey(event, true)) { event.preventDefault(); search.current?.focus(); return; }
+    overlayKeys(event);
+  }} onSubmit={async event => {
     event.preventDefault(); if (!saved || saving) return;
     setSaving(true); setError('');
     try {
@@ -214,7 +244,9 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
     <PanelHeader title="Settings" close={requestClose} closeLabel="Close settings" handle={handle} />
     {!saved ? <p>{error || 'Loading settings…'}</p> : <>
       <div className="settings-layout">
-      <SettingsTree entries={tree} selected={section} expanded={expanded} select={selectSection} toggle={toggleSection} />
+      <SettingsSearch ref={search} root={content} reveal={revealHit}>
+        <SettingsTree entries={tree} selected={section} expanded={expanded} select={selectSection} toggle={toggleSection} />
+      </SettingsSearch>
       <div className="settings-content" ref={content}>
       <ProviderSettings hidden={section !== 'Connections'} providers={providers} connections={saved.value.connections} applied={snapshot => setSaved(previous => previous && {
         revision: snapshot.revision === previous.revision + 1 ? snapshot.revision : previous.revision, value: { ...previous.value, connections: snapshot.value.connections } })} />
@@ -246,6 +278,7 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
           <SettingRow label="Review new pull requests" meta="Off by default"><Switch checked={autoReview.enabled} change={enabled => setAutoReview({ ...autoReview, enabled })} /></SettingRow>
           {REVIEW_AGENTS.map(agent => <div key={agent.id} className="settings-choice"><label><input type="checkbox" disabled={!autoReview.enabled} checked={autoReview.agents.includes(agent.id)}
             onChange={event => setAutoReview({ ...autoReview, agents: REVIEW_AGENTS.map(known => known.id).filter(id => id === agent.id ? event.target.checked : autoReview.agents.includes(id)) })} />{agent.name}</label></div>)}
+          <SettingRow label="Keep automatic reviews out of Needs me" description="Reviews started here, and reports a review workflow posts on its own, list their results under Earlier instead of Needs me. A review that failed still asks." meta="Off by default"><Switch checked={autoReview.outOfNeedsMe} change={outOfNeedsMe => setAutoReview({ ...autoReview, outOfNeedsMe })} /></SettingRow>
         </SettingsSection><SettingsSection label="Map card">
           <SettingRow label="Labels on the card" description="Shows up to three of the pull request's GitHub labels on its map card, in their own colours, then +N. The open view lists all of them either way." meta="Off by default"><Switch checked={cardLabels} change={setCardLabels} /></SettingRow>
         </SettingsSection><SettingsSection label="Conversation" description="What appears in pull request conversations. Approval and check status sync regardless.">
@@ -484,12 +517,17 @@ export function Settings({ startGuide, close, providers, plugins, openArchive, c
           <SettingRow label="Warn before closing with active sessions" description="Closing the window keeps sessions running in the background; reopen it from the Dock. Quit stops them: when this is off, Quit saves and stops running sessions right away. Startup recovery still applies." meta="Off by default"><Switch checked={warnBeforeClosing} change={setWarnBeforeClosing} /></SettingRow>
         </SettingsSection>
         <SettingsSection label="About">
-          <SettingRow label="Version" description={updateRow.action === 'restart' ? `${updates!.app.latest} is available. Update and restart quits the app, checks out the newest release in your checkout, builds and installs it, then reopens the app. Sessions come back as after any quit.` : updateRow.action === 'download' ? `${updates!.app.latest} is available. Download opens its release page: quit the app and replace it with the new build.` : updates?.app.available && updates.app.latest ? `${updates.app.latest} is available. In your checkout, quit the app and run ${UPDATE_COMMAND}: it checks out the newest release, builds it and installs it in place.` : `Releases are tags of the public repository. To update, quit the app and run ${UPDATE_COMMAND} in your checkout.`}
+          <SettingRow label="Version" description={appUpdateDescription(install)}
             meta={updateRow.failure ? <span className="settings-update-status" role="alert">Update{updateRow.failure.tag ? ` to ${updateRow.failure.tag}` : ''} failed: {updateRow.failure.message}</span> : <span className="settings-update-status" role="status">{updateStatusText(appInfo, updates)}</span>}>
             {updateRow.action === 'restart' ? <Button size="sm" onClick={updateAndRestart}>Update and restart</Button>
               : updateRow.action === 'download' ? <Button size="sm" onClick={() => { void window.craftingTable.openUrl(appReleaseUrl(updates!.app.latest!)).catch(() => {}); }}>Download</Button>
               : <Button size="sm" onClick={checkUpdates} disabled={checkingUpdates || Boolean(updates?.checking)} aria-busy={checkingUpdates || Boolean(updates?.checking)}>Check now</Button>}
           </SettingRow>
+          {appInfo?.updateRestart && <SettingRow stack label="Backup folder before an update" description="Update and restart saves and verifies a backup of the table and its session recordings here before it updates, and keeps the newest three. If the backup fails, nothing is updated. The folder is created when it does not exist."
+            meta={backupFolder.trim() ? undefined : `Default: ${appInfo.updateBackups ?? 'beside the app data folder'}`}>
+            <RowDirectoryField label="Backup folder before an update" value={backupFolder} change={setBackupFolder} choices={directories} error={setError} />
+            {backupFolder && <button type="button" className="settings-quiet" onClick={() => setBackupFolder('')}>Use default</button>}
+          </SettingRow>}
           <SettingRow label="Check for updates daily" description="Looks up the newest release tag of the app and of each installed plugin pack once a day and shows a notice when there is a newer one. Nothing is downloaded or installed by it."><Switch checked={updateCheck} change={setUpdateCheck} /></SettingRow>
           <SettingRow label="Map canvas" description="Built with React Flow by xyflow, used under the MIT licence." />
         </SettingsSection>
